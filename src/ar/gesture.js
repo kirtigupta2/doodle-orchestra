@@ -65,6 +65,12 @@ export function isPointing3D(world, wasPointing = false) {
   return wasPointing ? (idx >= 120 && idx - others >= 16) : (idx >= 135 && idx - others >= 28);
 }
 
+/** A hand can act as a stylus only if its index finger is at least partly extended. A resting fist,
+ *  a hand under the chin or a curled hand at the edge of the picture must not steal the cursor. */
+export function isStylusHand(world) {
+  return fingerBend(world, 5) >= 115;
+}
+
 /** Deliberate "pen down" pose: index clearly straight, other fingers clearly curled. Stricter than
  *  isPointing3D on purpose: a relaxed or open hand must never draw; it is just a stylus hovering.
  *  Enter: index >= 150 deg and 35 deg straighter than the others. Stay: 135 deg and 25 deg. */

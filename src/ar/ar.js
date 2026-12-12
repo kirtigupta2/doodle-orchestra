@@ -4,7 +4,7 @@ import './ar.css';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { FrameLocker, LOCK_SECONDS, isL, isDrawPose } from './gesture.js';
+import { FrameLocker, LOCK_SECONDS, isL, isDrawPose, isStylusHand } from './gesture.js';
 import { AppBridge } from './bridge.js';
 
 const $ = s => document.querySelector(s);
@@ -93,9 +93,11 @@ function debounce(raw, t) {
 }
 
 function pointer(t, preLock) {
-  // before the frame is locked, two hands in view = the frame gesture, so nothing is clicked
-  if (preLock && handsPx.length >= 2) { ptState = false; ptDiffSince = null; bridge.update(t, null, false); return; }
-  let best = handsPx.length ? 0 : -1;
+  // before the frame is locked, two L-shaped hands = the frame gesture, so nothing is clicked
+  if (preLock && handsPx.filter(isL).length >= 2) { ptState = false; ptDiffSince = null; bridge.update(t, null, false); return; }
+  // Only hands with an extended index are styluses: a resting fist (e.g. under the chin) is ignored.
+  let best = -1;
+  handsPx.forEach((h, i) => { if (best < 0 && isStylusHand(handsWorld[i])) best = i; });
   handsPx.forEach((h, i) => { if (isDrawPose(handsWorld[i], ptState)) best = i; });
   if (best < 0) {                                   // no hand in view
     if (t - lastSeen < 0.15) return;                // short dropout: keep going
