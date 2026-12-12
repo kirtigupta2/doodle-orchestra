@@ -45,14 +45,14 @@ button { cursor: pointer; }
 
 /* ---------- header: name card + file menu ---------- */
 .head { grid-column: 1 / -1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; position: relative; z-index: 6; }
-.brand-card { position: relative; background: var(--head); border-radius: 12px; width: max-content; max-width: 100%; height: auto; padding: 24px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; }
+.brand-card { position: relative; background: var(--head); border-radius: 12px; width: max-content; max-width: 100%; height: auto; padding: 18px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; }
 .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.wordmark { font: 400 30px/1.1 var(--serif); color: #000; white-space: nowrap; }
-.drop { width: 32px; height: 32px; padding: 0; border: 0; background: none; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.wordmark { font: 400 24px/1.1 var(--serif); color: #000; white-space: nowrap; }
+.drop { width: 32px; height: 32px; margin: -4px 0; padding: 0; border: 0; background: none; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .drop:hover, .drop[aria-expanded=true] { background: rgba(0,0,0,.06); }
 .drop img { display: block; width: 32px; height: 32px; transition: transform .15s; }
 .drop[aria-expanded=true] img { transform: rotate(180deg); }
-.title { display: block; border: 0; padding: 0; margin-top: 12px; width: 100%; background: transparent; font: 400 16px/1.2 var(--serif); color: rgba(0,0,0,.6); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.title { display: block; border: 0; padding: 0; margin-top: 12px; width: 100%; background: transparent; font: 400 14px/1.2 var(--serif); color: rgba(0,0,0,.6); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .title::placeholder { color: rgba(0,0,0,.6); opacity: 1; }
 .title:focus { outline: none; text-decoration-color: var(--accent); color: #000; }
 
