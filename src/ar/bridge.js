@@ -61,6 +61,12 @@ export class AppBridge {
 
   // No scrolling with a finger, so shrink each panel's content until all of it is visible.
   _fitPanels() {
+    // keep the tool dock between the two side panels on narrow windows
+    const L = this.doc.getElementById('panel'), R = this.doc.getElementById('fields'), dock = this.doc.querySelector('.dock');
+    if (L && R && dock && dock.offsetWidth) {
+      const room = R.getBoundingClientRect().left - L.getBoundingClientRect().right - 24;
+      this.doc.documentElement.style.setProperty('--ar-dock-scale', Math.min(1, Math.max(0.5, room / dock.offsetWidth)).toFixed(3));
+    }
     for (const id of ['panel', 'fields']) {
       const el = this.doc.getElementById(id);
       if (!el || !el.clientHeight) continue;

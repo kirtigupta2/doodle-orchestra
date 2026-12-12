@@ -1,18 +1,17 @@
 /* AR layout for the web app (only loaded with ?ar=1).
    Panels stay pinned where the web app normally puts them (name card top-left, Layers on the
    left edge, Settings on the right edge). The sheet is the user's locked frame in the middle
-   (--ar-x/y/w/h, set by bridge.js) and the tool dock sits just below it. The camera is the page. */
+   (--ar-x/y/w/h, set by bridge.js) and the tool dock sits on the panels' bottom line. The camera is the page. */
 html.ar, html.ar body { background: transparent !important; }
 html.ar .shell { position: fixed; inset: 0; padding: 0; display: block; }
 html.ar .stage-col { position: static; }
 html.ar #stage { position: fixed; inset: auto; left: var(--ar-x); top: var(--ar-y); width: var(--ar-w); height: var(--ar-h); }
 
-/* dock centred just under the frame (kept on screen if the frame is low) */
+/* dock: centred between the side panels, its bottom edge on the same line as theirs */
 html.ar .dock {
-  position: fixed; bottom: auto; max-width: none; width: max-content; z-index: 4;
-  left: calc(var(--ar-x) + var(--ar-w) / 2);
-  top: min(calc(var(--ar-y) + var(--ar-h) + 14px), calc(100% - 96px));
-  transform: translateX(-50%);
+  position: fixed; top: auto; bottom: var(--pad); left: 50%;
+  transform: translateX(-50%) scale(var(--ar-dock-scale, 1)); transform-origin: 50% 100%;
+  max-width: none; width: max-content; z-index: 4;
 }
 
 /* name card: top-left, as in the web layout */
