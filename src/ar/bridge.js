@@ -11,6 +11,8 @@ export const DWELL_SECONDS = 0.7;
 const GRAB_SECONDS = 0.35;
 const MIN_W = 1100, MIN_H = 600;   // smallest logical screen that keeps the full 3-panel layout
 const EDGE = 44, SCROLL_PX = 7;
+const HOLD_SPEED = 260;           // fingertip must be this still (stage px/s) for a hold-to-click to count
+const GRAB_RELEASE = 70;          // a grabbed slider lets go when the fingertip drifts this far off it
 const DOCK_REACH = 150;           // fingertip this far above the tool dock (outside the sheet) still aims at it    // pointing near the top/bottom of a long panel scrolls it
 
 export class AppBridge {
@@ -103,7 +105,7 @@ export class AppBridge {
 
   release() {
     if (this.mode === 'draw') this._ptr('pointerup', this._last, 0);
-    this.mode = null; this.target = this.fired = this.grab = null; this.progress = 0;
+    this.mode = null; this.target = this.fired = this.grab = null; this.progress = 0; this._lt = this._lx = null;
     this.cursor = this.hover = null; this.penDown = false;
     this.fx.reset(); this.fy.reset();
   }
@@ -129,8 +131,18 @@ export class AppBridge {
     return null;
   }
 
-  /** t seconds; tip = {x,y} fingertip in stage px or null; pointing = index-only pose. */
-  update(t, tip, pointing) {
+  // A stable identity for a clickable thing. The app rebuilds some panels with innerHTML after a
+  // click, which makes brand-new elements; matching by id/label/position stops a finger resting on a
+  // just-clicked button from clicking it again and again.
+  _key(el) {
+    const b = el.getBoundingClientRect(), d = el.dataset || {};
+    return [el.id, d.inst, d.act, d.tool, d.size, el.tagName, (el.textContent || '').trim().slice(0, 24), Math.round(b.left / 8), Math.round(b.top / 8)].join('|');
+  }
+
+  /** t seconds; tip = {x,y} fingertip in stage px or null; drawPose = deliberate pen-down pose.
+   *  The fingertip is a stylus whenever it is in view: it hovers and clicks (by holding still)
+   *  in any pose, on every panel, also while music plays. It only draws with drawPose. */
+  update(t, tip, drawPose) {
     const r = this.rect, st = this.stage;   // r is null until the frame is locked (panels still work)
     if (!st || !this.doc || !this.doc.getElementById('board')) return;
     this._boardEl = this.doc.getElementById('board');
@@ -138,36 +150,46 @@ export class AppBridge {
     if (!inside) { if (this.mode || this.cursor) this.release(); return; }
 
     const x = this.fx.filter(tip.x, t), y = this.fy.filter(tip.y, t);
-    this.cursor = { x, y }; this.penDown = pointing;
+    const dt = this._lt == null ? 1 / 30 : Math.max(1e-3, t - this._lt);
+    const speed = this._lx == null ? 0 : Math.hypot(x - this._lx, y - this._ly) / dt;
+    this._lt = t; this._lx = x; this._ly = y;
+    this.cursor = { x, y }; this.penDown = drawPose;
     const p = { x: x / this.s, y: y / this.s };
     const onSheet = !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     let el = this.doc.elementFromPoint(p.x, p.y);
-    if (!onSheet && pointing && this.mode !== 'draw') el = this._dockMagnet(el, p);
     const onBoard = !!el && el.id === 'board' && onSheet;
 
-    if (this.mode === 'draw') {                                   // keep drawing until the pen lifts
-      if (pointing) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
+    if (this.mode === 'draw') {                                   // keep drawing until the pose is released
+      if (drawPose) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
       this._ptr('pointerup', p, 0); this.mode = null; return;
     }
-    if (!pointing) {                                              // hovering only: pitch readout follows
-      this.target = this.fired = this.grab = null; this.progress = 0; this.hover = null;
-      if (onBoard) this._ptr('pointermove', p, 0);
-      return;
+    if (drawPose && onBoard && !this.grab) {                      // deliberate pose over the sheet: pen down
+      this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null;
+      this._ptr('pointerdown', p, 1); return;
     }
-    if (this.grab) { this._scrub(this.grab, p.x); this.hover = this._box(this.grab); return; }
-    if (onBoard) { this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null; this._ptr('pointerdown', p, 1); return; }
 
+    // ---- stylus mode: hover + hold-still to click (any pose) ----
+    if (this.grab) {                                              // a grabbed slider follows the fingertip
+      const gb = this.grab.getBoundingClientRect();
+      if (Math.abs(p.y - (gb.top + gb.height / 2)) * this.s > GRAB_RELEASE) this.grab = null;
+      else { this._scrub(this.grab, p.x); this.hover = this._box(this.grab); this.progress = 0; return; }
+    }
+    if (!onSheet) el = this._dockMagnet(el, p);
+    if (onBoard) {                                                // hovering the sheet: pitch readout follows
+      this.target = this.fired = null; this.progress = 0; this.hover = null;
+      this._ptr('pointermove', p, 0); return;
+    }
     if (this._edgeScroll(el, p)) { this.target = null; this.hover = null; this.progress = 0; return; }
 
-    // UI: dwell to click
-    const target = this._interactive(el);
-    if (target !== this.target) { this.target = target; this.t0 = t; if (target !== this.fired) this.fired = null; }
+    const target = this._interactive(el), key = target ? this._key(target) : null;
+    if (key !== this.target) { this.target = key; this.t0 = t; if (key !== this.fired) this.fired = null; }
     if (!target) { this.hover = null; this.progress = 0; return; }
     this.hover = this._box(target);
-    if (this.fired === target) { this.progress = 0; return; }
+    if (this.fired === key) { this.progress = 0; return; }        // already clicked; move away to click again
+    if (speed > HOLD_SPEED) { this.t0 = t; this.progress = 0; return; }   // sweeping past, not choosing
     const need = target.type === 'range' ? GRAB_SECONDS : DWELL_SECONDS;
     this.progress = Math.min(1, (t - this.t0) / need);
-    if (this.progress >= 1) { this._activate(target, p); this.fired = target; this.progress = 0; }
+    if (this.progress >= 1) { this._activate(target, p); this.fired = key; this.progress = 0; }
   }
 
   // The tool dock sits low, where fingertips are hard to reach. A pointing fingertip in the strip

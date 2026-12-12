@@ -65,6 +65,15 @@ export function isPointing3D(world, wasPointing = false) {
   return wasPointing ? (idx >= 120 && idx - others >= 16) : (idx >= 135 && idx - others >= 28);
 }
 
+/** Deliberate "pen down" pose: index clearly straight, other fingers clearly curled. Stricter than
+ *  isPointing3D on purpose: a relaxed or open hand must never draw; it is just a stylus hovering.
+ *  Enter: index >= 150 deg and 35 deg straighter than the others. Stay: 135 deg and 25 deg. */
+export function isDrawPose(world, wasDrawing = false) {
+  const idx = fingerBend(world, 5);
+  const others = Math.max(...[9, 13, 17].map(b => fingerBend(world, b)));
+  return wasDrawing ? (idx >= 135 && idx - others >= 25) : (idx >= 150 && idx - others >= 35);
+}
+
 /** the inside corner of the L (the web between thumb and index). */
 export function cornerOf(lm) {
   return { x: (lm[2].x + lm[5].x) / 2, y: (lm[2].y + lm[5].y) / 2 };

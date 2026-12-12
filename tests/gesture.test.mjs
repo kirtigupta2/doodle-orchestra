@@ -60,7 +60,7 @@ assert(!isPointing(fistH()), 'fist lifts pen');
 console.log('all gesture tests passed');
 
 // ---- 3D pointing (world landmarks): index must be clearly straighter than the other fingers ----
-import { isPointing3D, fingerBend } from '../src/ar/gesture.js';
+import { isPointing3D, isDrawPose, fingerBend } from '../src/ar/gesture.js';
 // a finger as 4 joints (MCP,PIP,DIP,TIP), unit bones; bend = angle at PIP and DIP in degrees (180 = straight)
 function finger(x, bend) {
   const pts = [{ x, y: 0, z: 0 }]; let dir = Math.PI / 2;           // pointing "up"
@@ -81,3 +81,11 @@ assert(!isPointing3D(worldHand(100, 95)), 'fist is not pointing');
 assert(!isPointing3D(worldHand(130, 110)), 'barely extended index does not start a stroke');
 assert(isPointing3D(worldHand(130, 110), true), '...but keeps one going (hysteresis)');
 console.log('3D pointing tests passed');
+
+// ---- draw pose is deliberate: relaxed / loose hands only hover ----
+assert(isDrawPose(worldHand(170, 95)), 'clear point draws');
+assert(!isDrawPose(worldHand(145, 110)), 'loose point does NOT start drawing');
+assert(!isDrawPose(worldHand(172, 170)), 'open hand never draws');
+assert(!isDrawPose(worldHand(130, 120)), 'relaxed hand never draws');
+assert(isDrawPose(worldHand(145, 110), true), 'but a started stroke survives a slightly looser pose');
+console.log('draw pose tests passed');

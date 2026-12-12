@@ -4,7 +4,7 @@ import './ar.css';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { FrameLocker, LOCK_SECONDS, isL, isPointing3D } from './gesture.js';
+import { FrameLocker, LOCK_SECONDS, isL, isDrawPose } from './gesture.js';
 import { AppBridge } from './bridge.js';
 
 const $ = s => document.querySelector(s);
@@ -52,7 +52,7 @@ async function start() {
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: '/models/hand_landmarker.task', delegate },
     runningMode: 'VIDEO', numHands: 2,
-    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+    minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
   });
   let landmarker;
   try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
@@ -81,31 +81,31 @@ function loop(lm) {
 
 // The index fingertip is the mouse (see bridge.js). Before the frame is locked, a hand making
 // an "L" belongs to the frame gesture, so it never clicks anything.
-// Tracking blips are common (a frame or two where the pose flickers or the hand vanishes), so the
-// pointing state is debounced: it switches on after ~60 ms and off after ~140 ms, and a hand that
-// disappears for under 150 ms keeps its last state instead of breaking the line or click.
+// The fingertip is a stylus whenever a hand is visible (hover, click by holding still). It only
+// DRAWS in a deliberate pose (see isDrawPose), held for ~0.25 s; it stops after ~0.14 s without it.
+// A hand that vanishes for under 0.15 s keeps its state instead of breaking a line.
 let ptState = false, ptDiffSince = null, lastSeen = -1;
 function debounce(raw, t) {
   if (raw === ptState) { ptDiffSince = null; return ptState; }
   if (ptDiffSince === null) ptDiffSince = t;
-  if (t - ptDiffSince >= (raw ? 0.06 : 0.14)) { ptState = raw; ptDiffSince = null; }
+  if (t - ptDiffSince >= (raw ? 0.25 : 0.14)) { ptState = raw; ptDiffSince = null; }
   return ptState;
 }
 
-function pointer(t, skipL) {
-  let best = -1;
-  handsPx.forEach((h, i) => {
-    if (skipL && isL(h)) return;
-    if (best < 0 || isPointing3D(handsWorld[i], wasPointing)) best = i;
-  });
-  if (best < 0) {                                   // no usable hand
+function pointer(t, preLock) {
+  // before the frame is locked, two hands in view = the frame gesture, so nothing is clicked
+  if (preLock && handsPx.length >= 2) { ptState = false; ptDiffSince = null; bridge.update(t, null, false); return; }
+  let best = handsPx.length ? 0 : -1;
+  handsPx.forEach((h, i) => { if (isDrawPose(handsWorld[i], ptState)) best = i; });
+  if (best < 0) {                                   // no hand in view
     if (t - lastSeen < 0.15) return;                // short dropout: keep going
     ptState = false; ptDiffSince = null; wasPointing = false;
     bridge.update(t, null, false); return;
   }
   lastSeen = t;
-  wasPointing = debounce(isPointing3D(handsWorld[best], wasPointing), t);
-  bridge.update(t, handsPx[best][8], wasPointing);   // cursor = exactly the fingertip
+  ptState = debounce(isDrawPose(handsWorld[best], ptState), t);
+  wasPointing = ptState;
+  bridge.update(t, handsPx[best][8], ptState);       // cursor = exactly the fingertip
 }
 
 function step(t) {
