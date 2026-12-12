@@ -80,6 +80,18 @@ function loop(lm) {
 
 // The index fingertip is the mouse (see bridge.js). Before the frame is locked, a hand making
 // an "L" belongs to the frame gesture, so it never clicks anything.
+// Fingertips can't comfortably reach the very edges of the camera picture (the hand leaves the
+// frame and tracking drops out), so stretch the reach: the lower part and the sides are mapped
+// out to the screen edges. The cursor sits exactly on the fingertip in the upper/middle area.
+const REACH = { yStart: 0.55, yEnd: 0.84, xMargin: 0.04 };
+export function reach(p) {
+  const y0 = REACH.yStart * H, y1 = REACH.yEnd * H;
+  const y = p.y > y0 ? Math.min(H, y0 + (p.y - y0) * (H - y0) / (y1 - y0)) : p.y;
+  const m = REACH.xMargin * W;
+  const x = Math.max(0, Math.min(W, (p.x - m) / (W - 2 * m) * W));
+  return { x, y };
+}
+
 function pointer(t, skipL) {
   let hand = null;
   for (const h of handsPx) {
@@ -87,7 +99,7 @@ function pointer(t, skipL) {
     if (!hand || isPointing(h, wasPointing)) hand = h;
   }
   wasPointing = hand ? isPointing(hand, wasPointing) : false;
-  bridge.update(t, hand && hand[8], wasPointing);
+  bridge.update(t, hand && reach(hand[8]), wasPointing);
 }
 
 function step(t) {
@@ -168,4 +180,4 @@ addEventListener('keydown', e => {
 });
 
 goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });
-window.__ar = { locker, bridge };
+window.__ar = { locker, bridge, reach };
