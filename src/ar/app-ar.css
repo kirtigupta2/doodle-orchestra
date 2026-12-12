@@ -20,7 +20,7 @@ html.ar .dock {
 /* name card: top-left, as in the web layout */
 html.ar .head { position: fixed; display: block; left: var(--pad); top: var(--pad); width: min(300px, 40%); z-index: 6; }
 html.ar .head-actions { display: none; }
-html.ar .brand-card { width: 100%; height: 68px; padding: 8px 10px 0 16px; background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
+html.ar .brand-card { width: 100%; height: 68px; padding: 0 10px 0 16px; background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
 html.ar .wordmark { font-size: 26px; }
 html.ar .drop { width: 30px; height: 30px; }
 html.ar .title { font-size: 14px; margin-top: 2px; }
