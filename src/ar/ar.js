@@ -19,11 +19,14 @@ const locker = new FrameLocker({ w: W, h: H });
 let wasPointing = false;
 let handsPx = [];
 
+// The camera fills the whole window (object-fit: cover), so there are no black bars.
+// vmap says where the camera picture lands on screen, to place hand points correctly.
+let vmap = { cw: 640, ch: 480, ox: 0, oy: 0 };
 function fit() {
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-  const s = Math.min(innerWidth / vw, innerHeight / vh);
-  W = Math.round(vw * s); H = Math.round(vh * s);
-  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  W = innerWidth; H = innerHeight;
+  const s = Math.max(W / vw, H / vh);
+  vmap = { cw: vw * s, ch: vh * s, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2 };
   const dpr = devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -65,7 +68,7 @@ function loop(lm) {
     lastVideoTime = video.currentTime;
     const res = lm.detectForVideo(video, now);
     // mirror x so it matches the mirrored video; scale to canvas px
-    handsPx = (res.landmarks || []).map(h => h.map(p => ({ x: (1 - p.x) * W, y: p.y * H })));
+    handsPx = (res.landmarks || []).map(h => h.map(p => ({ x: vmap.ox + (1 - p.x) * vmap.cw, y: vmap.oy + p.y * vmap.ch })));
     step(now / 1000);
     frames++;
   }
