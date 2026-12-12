@@ -45,3 +45,4 @@ html.ar .onboard { display: none !important; }
 html.ar .ar-start { display: none !important; }
 html.ar .brand-row { gap: 6px; }
 html.ar .title { margin-top: 0; }
+html.ar { --side: clamp(220px, 17.4vw, 250px); }   /* AR keeps its own panel width */

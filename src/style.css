@@ -15,7 +15,7 @@
   --shadow: 0 1px 2px rgba(20,20,10,.06), 0 6px 20px rgba(20,20,10,.07);
   --pad: clamp(16px, 2.8vw, 40px);
   --gap: clamp(14px, 2.1vw, 30px);
-  --side: clamp(220px, 17.4vw, 250px);
+  --side: clamp(262px, 19.2vw, 277px);
   --serif: 'Sorts Mill Goudy', 'Goudy Old Style', Garamond, Georgia, serif;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
@@ -45,8 +45,8 @@ button { cursor: pointer; }
 
 /* ---------- header: name card + file menu ---------- */
 .head { grid-column: 1 / -1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; position: relative; z-index: 6; }
-.brand-card { position: relative; background: var(--head); border-radius: 12px; width: max-content; max-width: 100%; height: auto; padding: 18px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; }
-.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.brand-card { position: relative; background: var(--head); border-radius: 12px; width: var(--side); max-width: 100%; height: auto; padding: 18px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; }
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: clamp(8px, calc(var(--side) - 253px), 24px); }   /* 24px at full width, tightens only if the column is narrower */
 .wordmark { font: 400 24px/1.1 var(--serif); color: #000; white-space: nowrap; }
 .drop { width: 32px; height: 32px; margin: -4px 0; padding: 0; border: 0; background: none; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .drop:hover, .drop[aria-expanded=true] { background: rgba(0,0,0,.06); }
