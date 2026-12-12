@@ -16,7 +16,8 @@ const MAX_JUMP_FRAC = 0.12;       // ...or one frame further than this fraction 
 const STICKY = 10;                // logical px of slack around the current target before it is dropped
 const HOLD_SPEED = 260;           // fingertip must be this still (stage px/s) for a hold-to-click to count
 const GRAB_RELEASE = 70;          // a grabbed slider lets go when the fingertip drifts this far off it
-const DOCK_REACH = 150;           // fingertip this far above the tool dock (outside the sheet) still aims at it    // pointing near the top/bottom of a long panel scrolls it
+export const TAP_WINDOW = 0.6;   // seconds allowed between the two pinches of a double pinch
+const DOCK_REACH = 120;           // fingertip this far above the tool dock (outside the sheet) still aims at it    // pointing near the top/bottom of a long panel scrolls it
 
 export class AppBridge {
   constructor(iframe) {
@@ -30,6 +31,7 @@ export class AppBridge {
     this.mode = null;          // null | 'draw'
     this.target = null; this.t0 = 0; this.fired = null; this.grab = null;
     this.cursor = null; this.hover = null; this.progress = 0; this.penDown = false;
+    this.pend = null; this.anchor = null; this.anchorUntil = 0; this._hist = []; this._wasClosing = false; this._cur = null; this.flashT = -10;
     this._pickerEl = null;
     this._ready = new Promise(res => {
       const init = () => { this._patch(); res(); };
@@ -115,6 +117,7 @@ export class AppBridge {
     this.cursor = this.hover = null; this.penDown = false;
     this.fx.reset(); this.fy.reset(); this.hx.reset(); this.hy.reset();
     this._tel = null; this._spd = 0; this._rt = null; this.needRelease = false;
+    this.pend = null; this.anchor = null; this._hist = []; this._wasClosing = false; this._cur = null;
   }
 
   _ptr(type, p, buttons, el) {
@@ -154,7 +157,7 @@ export class AppBridge {
   /** t seconds; tip = {x,y} fingertip in stage px or null; drawPose = deliberate pen-down pose.
    *  The fingertip is a stylus whenever it is in view: it hovers and clicks (by holding still)
    *  in any pose, on every panel, also while music plays. It only draws with drawPose. */
-  update(t, tip, drawPose) {
+  update(t, tip, drawPose, closing = false) {
     const r = this.rect, st = this.stage;   // r is null until the frame is locked (panels still work)
     if (!st || !this.doc || !this.doc.getElementById('board')) return;
     this._boardEl = this.doc.getElementById('board');
@@ -164,7 +167,18 @@ export class AppBridge {
     const dx = this.fx.filter(tip.x, t), dy = this.fy.filter(tip.y, t);      // drawing smoother
     const sx = this.hx.filter(tip.x, t), sy = this.hy.filter(tip.y, t);      // steady stylus smoother
     const drawing = drawPose || this.mode === 'draw';
-    const x = drawing ? dx : sx, y = drawing ? dy : sy;
+    // While a pinch is about to happen the fingertip moves (it is one of the two pinching fingers), so
+    // the aim is frozen at where the fingertip was ~0.25 s earlier, until the double pinch is done.
+    this._hist.push({ t, x: sx, y: sy });
+    while (this._hist.length && t - this._hist[0].t > 0.6) this._hist.shift();
+    if (closing && !this._wasClosing && !this.anchor && this.mode !== 'draw') {
+      const old = this._hist.find(h => h.t >= t - 0.25) || this._hist[0];
+      this.anchor = { x: old.x, y: old.y }; this.anchorUntil = t + 0.7;
+    }
+    this._wasClosing = closing;
+    if (this.anchor && (t > this.anchorUntil || this.mode === 'draw')) this.anchor = null;
+    let x = drawing ? dx : sx, y = drawing ? dy : sy;
+    if (this.anchor) { x = this.anchor.x; y = this.anchor.y; }
     const dt = this._lt == null ? 1 / 30 : Math.max(1e-3, t - this._lt);
     const inst = this._lx == null ? 0 : Math.hypot(sx - this._lx, sy - this._ly) / dt;
     this._spd = this._spd * 0.7 + inst * 0.3;                                // calm the speed reading
@@ -216,14 +230,25 @@ export class AppBridge {
     }
     this._tel = target;
     const key = target ? this._key(target) : null;
-    if (key !== this.target) { this.target = key; this.t0 = t; if (key !== this.fired) this.fired = null; }
-    if (!target) { this.hover = null; this.progress = 0; return; }
-    this.hover = this._box(target);
-    if (this.fired === key) { this.progress = 0; return; }        // already clicked; move away to click again
-    if (speed > HOLD_SPEED) { this.t0 = t; this.progress = 0; return; }   // sweeping past, not choosing
-    const need = target.type === 'range' ? GRAB_SECONDS : DWELL_SECONDS;
-    this.progress = Math.min(1, (t - this.t0) / need);
-    if (this.progress >= 1) { this._activate(target, p); this.fired = key; this.progress = 0; }
+    if (key !== this.target) { this.target = key; this.pend = null; }
+    this._cur = target;
+    if (this.pend && t - this.pend.t > TAP_WINDOW) this.pend = null;
+    this.hover = target ? this._box(target) : null;
+    this.progress = this.pend ? 0.5 : 0;                         // half ring after the first pinch
+    this._p = p;
+  }
+
+  /** A pinch (thumb tip touches index tip) just happened. Two within TAP_WINDOW on the same toolbar button click it. */
+  tap(t) {
+    if (this.mode === 'draw' || !this._cur || !this._cur.isConnected || !this.target) return;
+    if (this.anchor) this.anchorUntil = Math.max(this.anchorUntil, t + TAP_WINDOW + 0.15);
+    if (this.pend && this.pend.key === this.target && t - this.pend.t <= TAP_WINDOW) {
+      this._activate(this._cur, this._p || { x: 0, y: 0 });
+      this.pend = null; this.progress = 0; this.flashT = t;
+      if (this.anchor) this.anchorUntil = t + 0.3;
+    } else {
+      this.pend = { key: this.target, t };
+    }
   }
 
   // The tool dock sits low, where fingertips are hard to reach. A pointing fingertip in the strip

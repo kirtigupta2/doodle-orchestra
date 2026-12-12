@@ -42,3 +42,5 @@ html.ar .panel > *, html.ar .settings > * { zoom: var(--pz, 1); }
 html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }
 html.ar .onboard { display: none !important; }
 html.ar .ar-start { display: none !important; }
+/* toolbar: see-through so your hand stays visible behind it */
+html.ar .dock .tray { background: rgba(255,255,255,.65); backdrop-filter: blur(8px); }
