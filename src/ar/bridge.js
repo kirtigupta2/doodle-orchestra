@@ -11,6 +11,7 @@ export const DWELL_SECONDS = 0.7;
 const GRAB_SECONDS = 0.35;
 const MIN_W = 1100, MIN_H = 600;   // smallest logical screen that keeps the full 3-panel layout
 const EDGE = 44, SCROLL_PX = 7;
+const STICKY = 10;                // logical px of slack around the current target before it is dropped
 const HOLD_SPEED = 260;           // fingertip must be this still (stage px/s) for a hold-to-click to count
 const GRAB_RELEASE = 70;          // a grabbed slider lets go when the fingertip drifts this far off it
 const DOCK_REACH = 150;           // fingertip this far above the tool dock (outside the sheet) still aims at it    // pointing near the top/bottom of a long panel scrolls it
@@ -19,8 +20,11 @@ export class AppBridge {
   constructor(iframe) {
     this.f = iframe;
     this.rect = null; this.s = 1;
-    this.fx = new OneEuro({ minCutoff: 1.2, beta: 0.04 });
-    this.fy = new OneEuro({ minCutoff: 1.2, beta: 0.04 });
+    // Two smoothers, both fed every frame: a steady one for hovering/clicking, a livelier one for drawing.
+    this.hx = new OneEuro({ minCutoff: 0.5, beta: 0.004 });
+    this.hy = new OneEuro({ minCutoff: 0.5, beta: 0.004 });
+    this.fx = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
+    this.fy = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
     this.mode = null;          // null | 'draw'
     this.target = null; this.t0 = 0; this.fired = null; this.grab = null;
     this.cursor = null; this.hover = null; this.progress = 0; this.penDown = false;
@@ -107,7 +111,8 @@ export class AppBridge {
     if (this.mode === 'draw') this._ptr('pointerup', this._last, 0);
     this.mode = null; this.target = this.fired = this.grab = null; this.progress = 0; this._lt = this._lx = null;
     this.cursor = this.hover = null; this.penDown = false;
-    this.fx.reset(); this.fy.reset();
+    this.fx.reset(); this.fy.reset(); this.hx.reset(); this.hy.reset();
+    this._tel = null; this._spd = 0;
   }
 
   _ptr(type, p, buttons, el) {
@@ -135,8 +140,13 @@ export class AppBridge {
   // click, which makes brand-new elements; matching by id/label/position stops a finger resting on a
   // just-clicked button from clicking it again and again.
   _key(el) {
-    const b = el.getBoundingClientRect(), d = el.dataset || {};
-    return [el.id, d.inst, d.act, d.tool, d.size, el.tagName, (el.textContent || '').trim().slice(0, 24), Math.round(b.left / 8), Math.round(b.top / 8)].join('|');
+    const d = el.dataset || {}, row = el.closest?.('[data-inst]');
+    const base = [el.id, d.inst, d.act, d.tool, d.size, el.tagName, (el.textContent || '').trim().slice(0, 24)];
+    // A row's id (e.g. which instrument layer) tells identical buttons apart. Screen position is only a
+    // fallback, because panels shift a little after a click and that must not look like a new button.
+    if (row || el.id || d.inst || d.act || d.tool || d.size) base.push(row ? row.dataset.inst : '');
+    else { const b = el.getBoundingClientRect(); base.push(Math.round(b.left / 24), Math.round(b.top / 24)); }
+    return base.join('|');
   }
 
   /** t seconds; tip = {x,y} fingertip in stage px or null; drawPose = deliberate pen-down pose.
@@ -149,10 +159,15 @@ export class AppBridge {
     const inside = tip && tip.x >= 0 && tip.x <= st.w && tip.y >= 0 && tip.y <= st.h;
     if (!inside) { if (this.mode || this.cursor) this.release(); return; }
 
-    const x = this.fx.filter(tip.x, t), y = this.fy.filter(tip.y, t);
+    const dx = this.fx.filter(tip.x, t), dy = this.fy.filter(tip.y, t);      // drawing smoother
+    const sx = this.hx.filter(tip.x, t), sy = this.hy.filter(tip.y, t);      // steady stylus smoother
+    const drawing = drawPose || this.mode === 'draw';
+    const x = drawing ? dx : sx, y = drawing ? dy : sy;
     const dt = this._lt == null ? 1 / 30 : Math.max(1e-3, t - this._lt);
-    const speed = this._lx == null ? 0 : Math.hypot(x - this._lx, y - this._ly) / dt;
-    this._lt = t; this._lx = x; this._ly = y;
+    const inst = this._lx == null ? 0 : Math.hypot(sx - this._lx, sy - this._ly) / dt;
+    this._spd = this._spd * 0.7 + inst * 0.3;                                // calm the speed reading
+    const speed = this._spd;
+    this._lt = t; this._lx = sx; this._ly = sy;
     this.cursor = { x, y }; this.penDown = drawPose;
     const p = { x: x / this.s, y: y / this.s };
     const onSheet = !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -181,7 +196,15 @@ export class AppBridge {
     }
     if (this._edgeScroll(el, p)) { this.target = null; this.hover = null; this.progress = 0; return; }
 
-    const target = this._interactive(el), key = target ? this._key(target) : null;
+    // Sticky target: tremble near a button's edge must not switch target or restart the hold.
+    let target = this._interactive(el);
+    const st0 = this._tel;
+    if (st0 && st0.isConnected && st0 !== target) {
+      const b = st0.getBoundingClientRect(), m = STICKY;
+      if (p.x >= b.left - m && p.x <= b.right + m && p.y >= b.top - m && p.y <= b.bottom + m) target = st0;
+    }
+    this._tel = target;
+    const key = target ? this._key(target) : null;
     if (key !== this.target) { this.target = key; this.t0 = t; if (key !== this.fired) this.fired = null; }
     if (!target) { this.hover = null; this.progress = 0; return; }
     this.hover = this._box(target);
