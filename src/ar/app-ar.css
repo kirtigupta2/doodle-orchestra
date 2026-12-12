@@ -16,20 +16,26 @@ html.ar .dock {
 }
 
 /* name card: top-left, as in the web layout */
-html.ar .head { position: fixed; display: block; left: var(--pad); top: var(--pad); width: min(400px, 40%); z-index: 6; }
+html.ar .head { position: fixed; display: block; left: var(--pad); top: var(--pad); width: min(300px, 40%); z-index: 6; }
 html.ar .head-actions { display: none; }
-html.ar .brand-card { width: 100%; background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
+html.ar .brand-card { width: 100%; height: 68px; padding: 8px 10px 0 16px; background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
+html.ar .wordmark { font-size: 26px; }
+html.ar .drop { width: 30px; height: 30px; }
+html.ar .title { font-size: 14px; margin-top: 2px; }
 
 /* Layers + Maestro on the left edge, Settings on the right edge, both below the name card */
 html.ar .panel, html.ar .settings {
   position: fixed; display: block; grid-column: auto; grid-row: auto; width: var(--side);
-  top: calc(var(--pad) + 100px + clamp(16px, 3vw, 44px)); bottom: var(--pad); max-height: none; overflow-y: auto; z-index: 5;
+  top: calc(var(--pad) + 68px + 14px); bottom: var(--pad); max-height: none; overflow-y: auto; z-index: 5;
   background: rgba(255,255,255,.96); backdrop-filter: blur(8px); box-shadow: var(--shadow);
 }
 html.ar .panel { left: var(--pad); }
 html.ar .settings { display: flex; right: var(--pad); left: auto; }
 html.ar .panel-close, html.ar .settings-close { display: none !important; }
 html.ar ::-webkit-scrollbar { display: none; }
+/* no scrolling by finger: drop the long explanations and shrink content to fit (bridge.js sets --pz) */
+html.ar .settings .hint, html.ar .settings .fine, html.ar .panel .fine, html.ar details.vocab { display: none; }
+html.ar .panel > *, html.ar .settings > * { zoom: var(--pz, 1); }
 
-/* before the frame is locked: panels only (no sheet, dock or intro card yet) */
-html.ar-pre .dock, html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }
+/* before the frame is locked: panels + dock only (no sheet or intro card yet) */
+html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }

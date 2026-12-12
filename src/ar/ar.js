@@ -78,17 +78,26 @@ function loop(lm) {
   requestAnimationFrame(() => loop(lm));
 }
 
+// The index fingertip is the mouse (see bridge.js). Before the frame is locked, a hand making
+// an "L" belongs to the frame gesture, so it never clicks anything.
+function pointer(t, skipL) {
+  let hand = null;
+  for (const h of handsPx) {
+    if (skipL && isL(h)) continue;
+    if (!hand || isPointing(h, wasPointing)) hand = h;
+  }
+  wasPointing = hand ? isPointing(hand, wasPointing) : false;
+  bridge.update(t, hand && hand[8], wasPointing);
+}
+
 function step(t) {
   if (locker.state !== 'locked') {
     locker.update(t, handsPx);
     if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; bridge.layout(locker.locked, { w: W, h: H }); }
+    else pointer(t, true);       // panels and tool dock already work before the frame is drawn
     return;
   }
-  // locked: the index fingertip is the mouse (see bridge.js)
-  let hand = null;
-  for (const h of handsPx) { if (!hand || isPointing(h, wasPointing)) hand = h; }
-  wasPointing = hand ? isPointing(hand, wasPointing) : false;
-  bridge.update(t, hand && hand[8], wasPointing);
+  pointer(t, false);
 }
 
 let flashT = -10;
@@ -123,6 +132,7 @@ function draw(t) {
   } else {
     setStatus(handsPx.length ? 'Make an L with each hand, like a camera frame' : 'Show both hands');
   }
+  drawPointer();
 }
 
 function drawLocked(t) {
@@ -132,6 +142,10 @@ function drawLocked(t) {
   ctx.strokeStyle = PINK; ctx.lineWidth = 3 + 6 * f; ctx.shadowColor = PINK; ctx.shadowBlur = 16 * f;
   ctx.strokeRect(r.x, r.y, r.w, r.h);
   ctx.restore();
+  drawPointer();
+}
+
+function drawPointer() {
   const hb = bridge.hover;                       // the button you are aiming at
   if (hb) { ctx.strokeStyle = PINK; ctx.lineWidth = 3; ctx.strokeRect(hb.x - 2, hb.y - 2, hb.w + 4, hb.h + 4); }
   const c = bridge.cursor;

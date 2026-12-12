@@ -59,6 +59,19 @@ export class AppBridge {
     root.setProperty('--ar-w', rect.w / s + 'px'); root.setProperty('--ar-h', rect.h / s + 'px');
   }
 
+  // No scrolling with a finger, so shrink each panel's content until all of it is visible.
+  _fitPanels() {
+    for (const id of ['panel', 'fields']) {
+      const el = this.doc.getElementById(id);
+      if (!el || !el.clientHeight) continue;
+      let z = 1; el.style.setProperty('--pz', 1);
+      for (let i = 0; i < 4 && el.scrollHeight > el.clientHeight + 1 && z > 0.5; i++) {
+        z = Math.max(0.5, z * (el.clientHeight / el.scrollHeight) * 0.97);
+        el.style.setProperty('--pz', z.toFixed(3));
+      }
+    }
+  }
+
   /** before the frame is locked: show only the panels (name card, Layers, Settings). */
   async preview(stage) {
     await this._ready;
@@ -67,6 +80,8 @@ export class AppBridge {
     this._vars({ x: stage.w * 0.26, y: stage.h * 0.2, w: stage.w * 0.48, h: stage.h * 0.6 });
     this.doc.documentElement.classList.add('ar-pre'); this.win.__hideSheet = true;
     this.f.style.visibility = 'visible';
+    if (!this._fitTimer) this._fitTimer = setInterval(() => this._fitPanels(), 400);
+    this._fitPanels();
   }
 
   /** line the app's sheet up with the locked rect. rect + stage are in stage px. */
@@ -109,8 +124,8 @@ export class AppBridge {
 
   /** t seconds; tip = {x,y} fingertip in stage px or null; pointing = index-only pose. */
   update(t, tip, pointing) {
-    const r = this.rect, st = this.stage;
-    if (!r || !this.doc || !this.doc.getElementById('board')) return;
+    const r = this.rect, st = this.stage;   // r is null until the frame is locked (panels still work)
+    if (!st || !this.doc || !this.doc.getElementById('board')) return;
     this._boardEl = this.doc.getElementById('board');
     const inside = tip && tip.x >= 0 && tip.x <= st.w && tip.y >= 0 && tip.y <= st.h;
     if (!inside) { if (this.mode || this.cursor) this.release(); return; }
@@ -118,7 +133,7 @@ export class AppBridge {
     const x = this.fx.filter(tip.x, t), y = this.fy.filter(tip.y, t);
     this.cursor = { x, y }; this.penDown = pointing;
     const p = { x: x / this.s, y: y / this.s };
-    const onSheet = x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    const onSheet = !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     const el = this.doc.elementFromPoint(p.x, p.y);
     const onBoard = !!el && el.id === 'board' && onSheet;
 
