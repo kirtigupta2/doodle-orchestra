@@ -31,6 +31,7 @@ export class AppBridge {
     this.mode = null;          // null | 'draw'
     this.target = null; this.t0 = 0; this.fired = null; this.grab = null;
     this.cursor = null; this.hover = null; this.progress = 0; this.penDown = false;
+    this.strokes = 0; this.clicks = 0; this.hoverLabel = '';
     this.pend = null; this.anchor = null; this.anchorUntil = 0; this._hist = []; this._wasClosing = false; this._cur = null; this.flashT = -10;
     this._pickerEl = null;
     this._ready = new Promise(res => {
@@ -205,6 +206,7 @@ export class AppBridge {
     }
     if (drawPose && onBoard && !this.grab && !this.needRelease) { // deliberate pose over the sheet: pen down
       this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null;
+      this.strokes++;
       this._ptr('pointerdown', p, 1); return;
     }
 
@@ -221,7 +223,7 @@ export class AppBridge {
     }
     const target = this._aim(el, p, onSheet);
     this._cur = target;
-    this.hover = target ? this._box(target) : null;
+    this.hover = target ? this._box(target) : null; this.hoverLabel = target ? this._label(target) : '';
     this.progress = this.pend ? 0.5 : 0;                         // half ring after the first tap
     this._p = p;
   }
@@ -257,7 +259,7 @@ export class AppBridge {
       const r = this.rect, onSheet = !!r && this.anchor.x >= r.x && this.anchor.x <= r.x + r.w && this.anchor.y >= r.y && this.anchor.y <= r.y + r.h;
       this._cur = this._aim(this.doc.elementFromPoint(p.x, p.y), p, onSheet); this._p = p;
       this.cursor = { x: this.anchor.x, y: this.anchor.y };
-      this.hover = this._cur ? this._box(this._cur) : null;
+      this.hover = this._cur ? this._box(this._cur) : null; this.hoverLabel = this._cur ? this._label(this._cur) : '';
     }
     if (!this._cur || !this._cur.isConnected || !this.target) return;
     if (this.pend && this.pend.key === this.target && t - this.pend.t <= TAP_WINDOW) {
@@ -301,7 +303,13 @@ export class AppBridge {
     return { x: b.left * s, y: b.top * s, w: b.width * s, h: b.height * s };
   }
 
+  _label(el) {
+    const t = el && (el.getAttribute('aria-label') || el.title || el.textContent || '');
+    return t.replace(/\s+/g, ' ').replace(/\s*\(.*\)\s*$/, '').replace(/ marker$/i, '').trim().slice(0, 28);
+  }
+
   _activate(el, p) {
+    this.clicks++;
     if (el.tagName === 'SELECT') return this._openPicker(el);
     if (el.type === 'range') { this.grab = el; return this._scrub(el, p.x); }
     if (el.type === 'text') return el.focus();

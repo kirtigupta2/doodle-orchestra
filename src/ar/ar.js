@@ -91,6 +91,46 @@ function filterHands(res, t) {
   handsPx = cand.map(h => h.lm.map(p => ({ x: vmap.ox + (1 - p.x) * vmap.cw, y: vmap.oy + p.y * vmap.ch })));
 }
 
+// ---- Gesture coach: step-by-step tips that follow what you have done so far, plus a help sheet (H / ?) ----
+const ICONS = {
+  hands: '<path d="M8 10v22h14"/><path d="M40 10v22H26"/><circle cx="15" cy="38" r="2"/><circle cx="33" cy="38" r="2"/>',
+  frame: '<path d="M6 8v18h12"/><path d="M42 40V22H30"/><path d="M14 14h20v20H14z" stroke-dasharray="3 4"/>',
+  point: '<path d="M22 6a3 3 0 0 1 6 0v18"/><path d="M28 22h4a3 3 0 0 1 3 3v3a3 3 0 0 1 6 0v6a10 10 0 0 1-10 10h-6a10 10 0 0 1-9-6l-4-9a3 3 0 0 1 5-3l3 4"/>',
+  pinch: '<circle cx="19" cy="24" r="6"/><circle cx="31" cy="24" r="6"/><path d="M10 12l4 4M38 12l-4 4M24 8v5"/>',
+  done: '<circle cx="24" cy="24" r="16"/><path d="M16 25l6 6 11-13"/>',
+};
+const icon = k => `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">${ICONS[k]}</svg>`;
+const TIPS = [
+  { icon: 'hands', title: 'Step 1 · Show both hands', body: 'Hold both hands up so the camera can see them. Cyan is your index finger, yellow is the other fingers.' },
+  { icon: 'frame', title: 'Step 2 · Make a frame', body: 'Make an L with each hand, like a camera frame, and hold still for 3 seconds. The sheet locks inside it.' },
+  { icon: 'point', title: 'Step 3 · Draw', body: 'Point with only your index finger, other fingers curled, and move over the sheet. Open your hand to lift the pen.' },
+  { icon: 'pinch', title: 'Step 4 · Pick tools', body: 'Hold your hand over a toolbar icon, then tap thumb and index finger together twice, quickly.' },
+  { icon: 'done', title: "You're set", body: 'Press ? or H any time to see the gestures again.' },
+];
+const HELP = [
+  ['frame', 'Lock the sheet', 'An L with each hand, like a camera frame. Hold still for 3 seconds.'],
+  ['point', 'Draw', 'Index finger out, other fingers curled, over the sheet. Open your hand or leave the sheet to lift the pen.'],
+  ['hands', 'Move the dot', 'Any hand shape moves the cyan dot. Hold it over a toolbar icon to aim at it.'],
+  ['pinch', 'Select', 'Tap thumb and index finger together twice within 0.6 seconds to click the icon under the dot.'],
+];
+const coachEl = $('#coach'), coachTitle = $('#coachTitle'), coachBody = $('#coachBody'), coachIcon = $('#coachIcon');
+let coachOff = false, coachStep = -1, doneAt = null;
+$('#coachX').addEventListener('click', () => { coachOff = true; coachEl.hidden = true; });
+$('#helpList').innerHTML = HELP.map(([k, t, b]) => `<li>${icon(k)}<div><b>${t}</b><span>${b}</span></div></li>`).join('');
+const helpEl = $('#help');
+const toggleHelp = on => { helpEl.hidden = on === undefined ? !helpEl.hidden : !on; };
+$('#helpBtn').addEventListener('click', () => toggleHelp());
+$('#helpClose').addEventListener('click', () => toggleHelp(false));
+helpEl.addEventListener('click', e => { if (e.target === helpEl) toggleHelp(false); });
+addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H' || e.key === '?') toggleHelp(); if (e.key === 'Escape') toggleHelp(false); });
+function updateCoach(t) {
+  if (coachOff) return;
+  const st = !mapped ? 0 : locker.state !== 'locked' ? 1 : !bridge.strokes ? 2 : !bridge.clicks ? 3 : 4;
+  if (st === 4) { if (doneAt === null) doneAt = t; if (t - doneAt > 6) { coachEl.hidden = true; coachOff = true; return; } }
+  if (st !== coachStep) { coachStep = st; const tp = TIPS[st]; coachTitle.textContent = tp.title; coachBody.textContent = tp.body; coachIcon.innerHTML = ICONS[tp.icon]; }
+  coachEl.hidden = false;
+}
+
 let styInfo = 'no hand';
 let pinchRatio = 1; const pinch = new PinchDetector();
 let lastVideoTime = -1, frames = 0, fpsT = performance.now(), fps = 0;
@@ -106,7 +146,7 @@ function loop(lm) {
     frames++;
   }
   if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
-  draw(now / 1000);
+  draw(now / 1000); updateCoach(now / 1000);
   dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · pinch ${pinchRatio.toFixed(2)} (rest ${pinch.env.toFixed(2)}, tap < ${pinch.dipTh.toFixed(2)})${pinch.inDip ? ' DIP' : ''} · ${bridge.pend ? 'tap 1/2' : ''} ${rejectInfo}`;
   requestAnimationFrame(() => loop(lm));
 }
@@ -251,6 +291,13 @@ function drawPointer() {
   const hb = bridge.hover;                       // the button you are aiming at
   if (hb) { ctx.strokeStyle = PINK; ctx.lineWidth = 3; ctx.strokeRect(hb.x - 2, hb.y - 2, hb.w + 4, hb.h + 4); }
   const c = bridge.cursor;
+  if (hb && c && bridge.hoverLabel) {            // tooltip: how to select what you are aiming at
+    const txt = (bridge.pend ? 'One more pinch to select ' : 'Pinch twice to select ') + bridge.hoverLabel;
+    ctx.save(); ctx.font = '500 13px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 22, h = 28, x = Math.max(8, Math.min(W - w - 8, hb.x + hb.w / 2 - w / 2)), y = Math.max(8, Math.min(hb.y, c.y) - 46);
+    ctx.fillStyle = 'rgba(30,30,28,.94)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(txt, x + 11, y + h / 2 + 0.5); ctx.restore();
+  }
   if (c) {
     if (bridge.progress > 0) {                   // half ring = first pinch done, one more to click
       ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = PINK;

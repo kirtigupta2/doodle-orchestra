@@ -25,3 +25,25 @@ html, body { margin: 0; height: 100%; background: #0b0d0e; color: #fff; font-fam
 /* Back to normal mode: top-right, over the Settings column, bottom edge level with the name card (91px) */
 #exit { position: fixed; z-index: 8; right: var(--pad); top: calc(var(--pad) + 91px - 40px); width: var(--side); height: 40px; display: grid; place-items: center; border-radius: 12px; background: #1E1E1C; color: #fff; font: 500 15px Inter, system-ui, sans-serif; text-decoration: none; }
 #exit:hover { background: #38382F; }
+
+/* gesture coach + help */
+#coach { position: fixed; z-index: 7; left: 50%; top: 74px; transform: translateX(-50%); width: min(430px, 92vw); display: flex; gap: 12px; align-items: center; padding: 14px 14px 14px 16px; border-radius: 12px; background: rgba(255,255,255,.95); color: #1E1E1C; box-shadow: 0 6px 24px rgba(0,0,0,.25); pointer-events: none; }
+#coach[hidden], #help[hidden] { display: none; }
+#coach b { display: block; font: 600 15px Inter, sans-serif; margin-bottom: 2px; }
+#coach p { margin: 0; font: 400 13.5px/1.4 Inter, sans-serif; color: #4a4a45; }
+#coach svg, #helpList svg { flex: none; stroke: #1E1E1C; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#coachX { pointer-events: auto; margin-left: auto; align-self: flex-start; border: 0; background: none; color: #8a8a82; font-size: 14px; cursor: pointer; padding: 2px 4px; }
+#coachX:hover { color: #1E1E1C; }
+#helpBtn { position: fixed; z-index: 8; right: calc(var(--pad) + var(--side) + 10px); top: calc(var(--pad) + 91px - 40px); width: 40px; height: 40px; border: 0; border-radius: 12px; background: #1E1E1C; color: #fff; font: 600 17px Inter, sans-serif; cursor: pointer; }
+#helpBtn:hover { background: #38382F; }
+#help { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; background: rgba(10,12,14,.55); }
+.helpCard { width: min(560px, 92vw); max-height: 90vh; overflow: auto; background: #fff; color: #1E1E1C; border-radius: 12px; padding: 22px 24px; font-family: Inter, sans-serif; }
+.helpCard h2 { margin: 0 0 12px; font: 600 20px Inter, sans-serif; }
+#helpList { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+#helpList li { display: flex; gap: 14px; align-items: center; font-size: 14px; line-height: 1.4; }
+#helpList b { display: block; font-weight: 600; }
+#helpList span { color: #4a4a45; }
+.helpCard .keys, .helpCard .mouse { font-size: 13px; color: #4a4a45; margin: 14px 0 0; }
+.helpCard .mouse { margin-top: 6px; }
+kbd { background: #f1f1ee; border: 1px solid #dcdcd6; border-radius: 6px; padding: 1px 6px; font: 500 12px Inter, sans-serif; }
+#helpClose { margin-top: 16px; width: 100%; height: 40px; border: 0; border-radius: 12px; background: #1E1E1C; color: #fff; font: 500 15px Inter, sans-serif; cursor: pointer; }

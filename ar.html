@@ -20,6 +20,21 @@
     <button id="reset" hidden>Reset canvas (R)</button>
   </div>
   <a id="exit" href="/" title="Leave AR and go back to the normal web app">Back to normal mode</a>
+  <div id="coach" hidden>
+    <svg id="coachIcon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"></svg>
+    <div><b id="coachTitle"></b><p id="coachBody"></p></div>
+    <button id="coachX" aria-label="Hide tips" title="Hide tips">✕</button>
+  </div>
+  <button id="helpBtn" title="How the gestures work (H)" aria-label="Gesture help">?</button>
+  <div id="help" hidden role="dialog" aria-labelledby="helpTitle">
+    <div class="helpCard">
+      <h2 id="helpTitle">Gestures</h2>
+      <ul id="helpList"></ul>
+      <p class="keys"><kbd>H</kbd> this help &nbsp; <kbd>R</kbd> reset canvas &nbsp; <kbd>[</kbd> <kbd>]</kbd> sheet see-through</p>
+      <p class="mouse">The name card, Layers and Settings panels are used with the mouse.</p>
+      <button id="helpClose">Got it</button>
+    </div>
+  </div>
   <div id="soundHint" hidden>Click or press any key once to turn on sound</div>
   <div id="gate">
     <div class="ask" role="dialog" aria-labelledby="askTitle">
