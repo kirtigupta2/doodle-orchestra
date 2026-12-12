@@ -7,6 +7,7 @@ import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import { FrameLocker, LOCK_SECONDS, isL, isDrawPose, isStylusHand, fingerBend } from './gesture.js';
 import { AppBridge } from './bridge.js';
 import { PinchDetector } from './pinch.js';
+import { handProfile, checkHand, dedupe, FlickerGate } from './handcheck.js';
 
 const $ = s => document.querySelector(s);
 const video = $('#cam'), cv = $('#fx'), ctx = cv.getContext('2d');
@@ -66,6 +67,30 @@ async function start() {
   loop(landmarker);
 }
 
+
+// ---- Is it really a hand? (see handcheck.js) ----
+// Hands that fail a check are dropped as if they were not there, and a hand must pass for ~0.25 s
+// before it counts, so a one-frame phantom never shows a dot or clicks anything.
+const ESTABLISH = 0.25;
+let validSince = null, validLast = -10, rejectInfo = '', myProfile = null, profSamples = [];
+const flick = new FlickerGate();
+function filterHands(res, t) {
+  const lms = res.landmarks || [], wls = res.worldLandmarks || [], hs = res.handednesses || [];
+  const aspect = (video.videoWidth || 16) / (video.videoHeight || 9);
+  let cand = lms.map((lm, i) => ({ lm, world: wls[i], score: hs[i] && hs[i][0] ? hs[i][0].score : 1 }));
+  const why = [];
+  cand = cand.filter(h => { const r = checkHand(h, aspect, myProfile); if (r) why.push(r); return !r; });
+  cand = dedupe(cand, aspect);
+  if (cand.length) { if (!flick.push(cand[0].lm)) { why.push('unstable'); cand = []; } } else flick.reset();
+  if (cand.length) { if (validSince === null || t - validLast > 0.12) validSince = t; validLast = t; }
+  else if (t - validLast > 0.12) validSince = null;
+  const ready = validSince !== null && t - validSince >= ESTABLISH;
+  rejectInfo = lms.length === 0 ? '' : ready ? (why.length ? 'ignored: ' + why.join(', ') : '') : (cand.length ? 'checking…' : 'ignored: ' + why.join(', '));
+  if (!ready) cand = [];
+  handsWorld = cand.map(h => h.world);
+  handsPx = cand.map(h => h.lm.map(p => ({ x: vmap.ox + (1 - p.x) * vmap.cw, y: vmap.oy + p.y * vmap.ch })));
+}
+
 let styInfo = 'no hand';
 let pinchRatio = 1; const pinch = new PinchDetector();
 let lastVideoTime = -1, frames = 0, fpsT = performance.now(), fps = 0;
@@ -75,14 +100,14 @@ function loop(lm) {
     lastVideoTime = video.currentTime;
     const res = lm.detectForVideo(video, now);
     // mirror x so it matches the mirrored video; scale to canvas px
-    handsWorld = res.worldLandmarks || [];
-    handsPx = (res.landmarks || []).map(h => h.map(p => ({ x: vmap.ox + (1 - p.x) * vmap.cw, y: vmap.oy + p.y * vmap.ch })));
-    step(now / 1000);
+    const tt = now / 1000;
+    filterHands(res, tt);
+    step(tt);
     frames++;
   }
   if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
   draw(now / 1000);
-  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · pinch ${pinchRatio.toFixed(2)} (rest ${pinch.env.toFixed(2)}, tap < ${pinch.dipTh.toFixed(2)})${pinch.inDip ? ' DIP' : ''} · ${bridge.pend ? 'tap 1/2' : ''}`;
+  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · pinch ${pinchRatio.toFixed(2)} (rest ${pinch.env.toFixed(2)}, tap < ${pinch.dipTh.toFixed(2)})${pinch.inDip ? ' DIP' : ''} · ${bridge.pend ? 'tap 1/2' : ''} ${rejectInfo}`;
   requestAnimationFrame(() => loop(lm));
 }
 
@@ -129,9 +154,18 @@ function pointer(t, preLock) {
 // you can see they are read correctly. After about a second the fingers are mapped, the skeletons
 // disappear, and from then on only the index fingertip is drawn.
 function updateMapping(t) {
-  if (handsPx.length >= 2) { if (mapSince === null) mapSince = t; mapLast = t; mapProg = Math.min(1, (t - mapSince) / MAP_SECONDS); }
+  if (handsPx.length >= 2) {
+    if (mapSince === null) { mapSince = t; profSamples = []; }
+    mapLast = t; mapProg = Math.min(1, (t - mapSince) / MAP_SECONDS);
+    for (const w of handsWorld) profSamples.push(handProfile(w));
+  }
   else if (mapSince !== null && t - mapLast > 0.5) { mapSince = null; mapProg = 0; }
-  if (mapProg >= 1) { mapped = true; mapFlash = t; }
+  if (mapProg >= 1) {
+    mapped = true; mapFlash = t;
+    if (profSamples.length >= 6) {          // the user's own hand: median of what was seen while mapping
+      myProfile = profSamples[0].map((_, k) => { const v = profSamples.map(p => p[k]).sort((a, b) => a - b); return v[v.length >> 1]; });
+    }
+  }
 }
 
 function step(t) {
@@ -253,4 +287,4 @@ function armSound() {
 }
 function begin() { gate.style.display = 'none'; start(); armSound(); }
 goBtn.addEventListener('click', begin);
-window.__ar = { locker, bridge, feed(px, world, t) { handsPx = px; handsWorld = world; step(t); }, get mapped() { return mapped; } };
+window.__ar = { locker, bridge, feed(px, world, t) { handsPx = px; handsWorld = world; step(t); }, get mapped() { return mapped; }, filterHands, stepHands(res, t) { filterHands(res, t); step(t); }, get profile() { return myProfile; }, get info() { return rejectInfo; } };
