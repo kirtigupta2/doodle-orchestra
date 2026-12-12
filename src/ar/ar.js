@@ -77,16 +77,12 @@ function loop(lm) {
 function step(t) {
   if (locker.state !== 'locked') {
     locker.update(t, handsPx);
-    if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; bridge.layout(locker.locked); }
+    if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; bridge.layout(locker.locked, { w: W, h: H }); }
     return;
   }
   // locked: the index fingertip is the mouse (see bridge.js)
   let hand = null;
-  const r = locker.locked;
-  for (const h of handsPx) {
-    const tip = h[8];
-    if (tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h) { if (!hand || isPointing(h, wasPointing)) hand = h; }
-  }
+  for (const h of handsPx) { if (!hand || isPointing(h, wasPointing)) hand = h; }
   wasPointing = hand ? isPointing(hand, wasPointing) : false;
   bridge.update(t, hand && hand[8], wasPointing);
 }
@@ -128,8 +124,6 @@ function draw(t) {
 function drawLocked(t) {
   const r = locker.locked;
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.28)';           // dim everything outside the canvas a little
-  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
   const f = Math.max(0, 1 - (t - flashT) / 0.6); // border flashes briefly when it locks
   ctx.strokeStyle = PINK; ctx.lineWidth = 3 + 6 * f; ctx.shadowColor = PINK; ctx.shadowBlur = 16 * f;
   ctx.strokeRect(r.x, r.y, r.w, r.h);
@@ -149,10 +143,10 @@ function drawLocked(t) {
 
 function resetCanvas() { locker.reset(); bridge.hide(); wasPointing = false; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
 resetBtn.addEventListener('click', resetCanvas);
-let opacity = 0.82;
+let opacity = 0.5;
 addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R') resetCanvas();
-  if (e.key === '[' || e.key === ']') { opacity = Math.min(1, Math.max(0.3, opacity + (e.key === ']' ? 0.06 : -0.06))); appFrame.style.opacity = opacity; }
+  if (e.key === '[' || e.key === ']') { opacity = Math.min(1, Math.max(0.3, opacity + (e.key === ']' ? 0.06 : -0.06))); bridge.setSheetAlpha(opacity); }
 });
 
 goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });

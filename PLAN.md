@@ -46,10 +46,14 @@ Draw music in the air with your index finger, in front of a laptop webcam. The c
 - Hand jitter: tune filter strength by testing.
 - Both hands needed for the frame gesture, but only one for drawing. Make sure the frame gesture is never read during drawing after lock.
 
-## Update: full web app inside the locked canvas
-The locked rectangle now hosts the real web app (an iframe of `/`, scaled to fit, ~82% opaque so the camera shows through). All panels are there: name card + file menu, Layers/Maestro, Settings, tool dock, play button. The index fingertip acts as the mouse (`src/ar/bridge.js`):
+## Update: frame = the drawing sheet, panels float around it
+The frame you lock is just the graph-paper sheet (see-through, camera visible). The real web app runs full-screen underneath (iframe of `/?ar=1`), with its panels floated around the frame at normal size by `src/ar/app-ar.css`: name card + file menu above, Layers/Maestro on the left, Settings on the right, tool dock + play inside the bottom of the sheet. The default app (`/`) is unchanged; AR mode is opt-in through `?ar=1`.
+
+The index fingertip acts as the mouse (`src/ar/bridge.js`):
 - point over the sheet = draw; open hand or fist = pen up
 - point at any button and hold ~0.7 s (ring fills) = click
 - point at the speed slider and hold ~0.35 s = grab it, then slide
+- point at the top/bottom edge of a long panel = scroll it
 - dropdowns (mood, home note, length) open a big option list you pick the same way
-- `[` / `]` change how see-through the app is; `R` resets the canvas
+- `[` / `]` change how see-through the sheet is; `R` resets the canvas
+- tip: frame the sheet with space around it so the panels fit; a wider frame gives a bigger tool dock

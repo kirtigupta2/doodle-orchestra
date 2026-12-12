@@ -11,6 +11,9 @@ import { demoStrokes } from './demo.js';
 import { INSTRUMENT_ICONS } from './icons.js';
 import { interpretMood, explainMood } from './moods.js';
 
+// AR mode (?ar=1): transparent page + see-through sheet, panels floated around the sheet by ar/app-ar.css
+const AR = new URLSearchParams(location.search).has('ar');
+if (AR) { document.documentElement.classList.add('ar'); import('./ar/app-ar.css'); }
 const $ = s => document.querySelector(s);
 const canvas = $('#board');
 const ctx = canvas.getContext('2d');
@@ -108,6 +111,7 @@ paper.onload = () => { paperPattern = ctx.createPattern(paper, 'repeat'); };
 paper.src = `${import.meta.env.BASE_URL}ui/grid-paper.png`;
 
 function drawBackground() {
+  if (AR) { ctx.clearRect(0, 0, W, H); return; }
   ctx.fillStyle = '#F1EFF0'; ctx.fillRect(0, 0, W, H);
 }
 
@@ -115,12 +119,13 @@ function drawBoard(progress) {
   const { x, y, w, h } = board;
   const total = state.settings.bars * STEPS_PER_BAR;
   const R = 20;
-  roundRect(x, y, w, h, R); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  const sheetA = AR ? (window.__sheetAlpha ?? 0.5) : 1;   // AR: let the camera show through the sheet
+  ctx.save(); ctx.globalAlpha = sheetA; roundRect(x, y, w, h, R); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
   ctx.save(); roundRect(x, y, w, h, R); ctx.clip();
   // graph paper (tile from the design), anchored to the sheet's top-left corner
   if (paperPattern) {
     // the tile's major line sits 10px in; shift it so major lines meet the sheet edge and bar lines
-    ctx.save(); ctx.translate(x - 10, y - 10); ctx.fillStyle = paperPattern; ctx.fillRect(10, 10, w, h); ctx.restore();
+    ctx.save(); ctx.globalAlpha = AR ? Math.min(1, sheetA + 0.25) : 1; ctx.translate(x - 10, y - 10); ctx.fillStyle = paperPattern; ctx.fillRect(10, 10, w, h); ctx.restore();
   }
   // bar lines on top of the paper so time stays readable
   const bars = state.settings.bars;

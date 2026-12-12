@@ -1,5 +1,5 @@
-// Bridge: the real Doodle Orchestra web app runs inside an <iframe> that is scaled into the
-// locked rectangle. The index fingertip becomes the mouse:
+// Bridge: the real Doodle Orchestra web app runs inside a full-screen <iframe> (?ar=1). Its sheet is
+// lined up with the locked rectangle and its panels float around it (see app-ar.css). The index fingertip becomes the mouse:
 //   • pointing over the drawing sheet  -> draws (pointerdown / move / up on the canvas)
 //   • pointing at any button/menu/etc.  -> hold ~0.7 s to click it (a ring fills)
 //   • pointing at the speed slider      -> hold briefly to grab it, then slide
@@ -9,7 +9,8 @@ import { OneEuro } from './filter.js';
 
 export const DWELL_SECONDS = 0.7;
 const GRAB_SECONDS = 0.35;
-const BASE_W = 1200, BASE_H = 640;   // smallest logical size that keeps the full 3-panel layout
+const MIN_W = 1100, MIN_H = 600;   // smallest logical screen that keeps the full 3-panel layout
+const EDGE = 44, SCROLL_PX = 7;    // pointing near the top/bottom of a long panel scrolls it
 
 export class AppBridge {
   constructor(iframe) {
@@ -43,16 +44,25 @@ export class AppBridge {
     }
   }
 
-  /** place + scale the app into the locked rectangle (stage px). */
-  layout(rect) {
-    this.rect = rect;
-    this.s = Math.min(rect.w / BASE_W, rect.h / BASE_H);
-    const st = this.f.style;
-    st.left = rect.x + 'px'; st.top = rect.y + 'px';
-    st.width = rect.w / this.s + 'px'; st.height = rect.h / this.s + 'px';
-    st.transformOrigin = '0 0'; st.transform = `scale(${this.s})`;
+  /** line the app's sheet up with the locked rect. rect + stage are in stage px. */
+  layout(rect, stage) {
+    this.rect = rect; this.stage = stage;
+    // normally 1:1 so buttons keep their real size; shrink only on very small stages
+    this.s = Math.min(1, stage.w / MIN_W, stage.h / MIN_H);
+    const s = this.s, st = this.f.style;
+    st.left = '0px'; st.top = '0px';
+    st.width = stage.w / s + 'px'; st.height = stage.h / s + 'px';
+    st.transformOrigin = '0 0'; st.transform = `scale(${s})`;
+    const root = this.doc.documentElement.style;
+    root.setProperty('--ar-x', rect.x / s + 'px'); root.setProperty('--ar-y', rect.y / s + 'px');
+    root.setProperty('--ar-w', rect.w / s + 'px'); root.setProperty('--ar-h', rect.h / s + 'px');
+    // keep the tool dock (incl. the play button) inside a narrow frame by shrinking it to fit
+    root.setProperty('--ar-dock-scale', 1);
+    const dock = this.doc.querySelector('.dock');
+    if (dock && dock.offsetWidth) root.setProperty('--ar-dock-scale', Math.min(1, (rect.w / s - 16) / dock.offsetWidth).toFixed(3));
     st.visibility = 'visible';
   }
+  setSheetAlpha(a) { this.win.__sheetAlpha = a; }
   hide() { this.f.style.visibility = 'hidden'; this.release(); this.rect = null; }
 
   release() {
@@ -85,17 +95,18 @@ export class AppBridge {
 
   /** t seconds; tip = {x,y} fingertip in stage px or null; pointing = index-only pose. */
   update(t, tip, pointing) {
-    const r = this.rect;
+    const r = this.rect, st = this.stage;
     if (!r || !this.doc || !this.doc.getElementById('board')) return;
     this._boardEl = this.doc.getElementById('board');
-    const inside = tip && tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h;
+    const inside = tip && tip.x >= 0 && tip.x <= st.w && tip.y >= 0 && tip.y <= st.h;
     if (!inside) { if (this.mode || this.cursor) this.release(); return; }
 
     const x = this.fx.filter(tip.x, t), y = this.fy.filter(tip.y, t);
     this.cursor = { x, y }; this.penDown = pointing;
-    const p = { x: (x - r.x) / this.s, y: (y - r.y) / this.s };
+    const p = { x: x / this.s, y: y / this.s };
+    const onSheet = x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     const el = this.doc.elementFromPoint(p.x, p.y);
-    const onBoard = el && el.id === 'board';
+    const onBoard = !!el && el.id === 'board' && onSheet;
 
     if (this.mode === 'draw') {                                   // keep drawing until the pen lifts
       if (pointing) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
@@ -109,6 +120,8 @@ export class AppBridge {
     if (this.grab) { this._scrub(this.grab, p.x); this.hover = this._box(this.grab); return; }
     if (onBoard) { this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null; this._ptr('pointerdown', p, 1); return; }
 
+    if (this._edgeScroll(el, p)) { this.target = null; this.hover = null; this.progress = 0; return; }
+
     // UI: dwell to click
     const target = this._interactive(el);
     if (target !== this.target) { this.target = target; this.t0 = t; if (target !== this.fired) this.fired = null; }
@@ -120,9 +133,23 @@ export class AppBridge {
     if (this.progress >= 1) { this._activate(target, p); this.fired = target; this.progress = 0; }
   }
 
+  // Long panels (Layers/Maestro, Settings) scroll when you point at their top or bottom edge.
+  _edgeScroll(el, p) {
+    for (let n = el; n && n !== this.doc.body; n = n.parentElement) {
+      const oy = this.win.getComputedStyle(n).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 2) {
+        const b = n.getBoundingClientRect();
+        if (p.y > b.bottom - EDGE && n.scrollTop < n.scrollHeight - n.clientHeight) { n.scrollTop += SCROLL_PX; return true; }
+        if (p.y < b.top + EDGE && n.scrollTop > 0) { n.scrollTop -= SCROLL_PX; return true; }
+        return false;
+      }
+    }
+    return false;
+  }
+
   _box(el) {
-    const b = el.getBoundingClientRect(), r = this.rect, s = this.s;
-    return { x: r.x + b.left * s, y: r.y + b.top * s, w: b.width * s, h: b.height * s };
+    const b = el.getBoundingClientRect(), s = this.s;
+    return { x: b.left * s, y: b.top * s, w: b.width * s, h: b.height * s };
   }
 
   _activate(el, p) {
