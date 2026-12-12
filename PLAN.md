@@ -46,8 +46,8 @@ Draw music in the air with your index finger, in front of a laptop webcam. The c
 - Hand jitter: tune filter strength by testing.
 - Both hands needed for the frame gesture, but only one for drawing. Make sure the frame gesture is never read during drawing after lock.
 
-## Update: frame = the drawing sheet, panels float around it
-The frame you lock is just the graph-paper sheet (see-through, camera visible). The real web app runs full-screen underneath (iframe of `/?ar=1`), with its panels floated around the frame at normal size by `src/ar/app-ar.css`: name card + file menu above, Layers/Maestro on the left, Settings on the right, tool dock + play inside the bottom of the sheet. The default app (`/`) is unchanged; AR mode is opt-in through `?ar=1`.
+## Update: panels pinned like the web layout, frame = the sheet
+Layout follows the user's mockup: name card + file menu top-left, Layers/Maestro down the left edge, Settings down the right edge, and the user's locked frame in the middle as a faint dotted see-through sheet with the tool dock + play just below it. The camera is the page background. The real web app runs full-screen underneath (iframe of `/?ar=1`, styled by `src/ar/app-ar.css`); the default app (`/`) is unchanged.
 
 The index fingertip acts as the mouse (`src/ar/bridge.js`):
 - point over the sheet = draw; open hand or fist = pen up
@@ -56,4 +56,4 @@ The index fingertip acts as the mouse (`src/ar/bridge.js`):
 - point at the top/bottom edge of a long panel = scroll it
 - dropdowns (mood, home note, length) open a big option list you pick the same way
 - `[` / `]` change how see-through the sheet is; `R` resets the canvas
-- tip: frame the sheet with space around it so the panels fit; a wider frame gives a bigger tool dock
+- tip: keep the frame between the two side panels, with a little room under it for the dock

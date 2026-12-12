@@ -56,10 +56,6 @@ export class AppBridge {
     const root = this.doc.documentElement.style;
     root.setProperty('--ar-x', rect.x / s + 'px'); root.setProperty('--ar-y', rect.y / s + 'px');
     root.setProperty('--ar-w', rect.w / s + 'px'); root.setProperty('--ar-h', rect.h / s + 'px');
-    // keep the tool dock (incl. the play button) inside a narrow frame by shrinking it to fit
-    root.setProperty('--ar-dock-scale', 1);
-    const dock = this.doc.querySelector('.dock');
-    if (dock && dock.offsetWidth) root.setProperty('--ar-dock-scale', Math.min(1, (rect.w / s - 16) / dock.offsetWidth).toFixed(3));
     st.visibility = 'visible';
   }
   setSheetAlpha(a) { this.win.__sheetAlpha = a; }

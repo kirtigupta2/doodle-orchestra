@@ -119,13 +119,18 @@ function drawBoard(progress) {
   const { x, y, w, h } = board;
   const total = state.settings.bars * STEPS_PER_BAR;
   const R = 20;
-  const sheetA = AR ? (window.__sheetAlpha ?? 0.5) : 1;   // AR: let the camera show through the sheet
+  const sheetA = AR ? (window.__sheetAlpha ?? 0.12) : 1;   // AR: let the camera show through the sheet
   ctx.save(); ctx.globalAlpha = sheetA; roundRect(x, y, w, h, R); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
   ctx.save(); roundRect(x, y, w, h, R); ctx.clip();
   // graph paper (tile from the design), anchored to the sheet's top-left corner
-  if (paperPattern) {
+  if (AR) {
+    // AR: a faint dotted sheet over the camera instead of the graph-paper tile
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath();
+    for (let dy = 12; dy < h; dy += 24) for (let dx = 12; dx < w; dx += 24) { ctx.moveTo(x + dx + 1.8, y + dy); ctx.arc(x + dx, y + dy, 1.8, 0, 7); }
+    ctx.fill();
+  } else if (paperPattern) {
     // the tile's major line sits 10px in; shift it so major lines meet the sheet edge and bar lines
-    ctx.save(); ctx.globalAlpha = AR ? Math.min(1, sheetA + 0.25) : 1; ctx.translate(x - 10, y - 10); ctx.fillStyle = paperPattern; ctx.fillRect(10, 10, w, h); ctx.restore();
+    ctx.save(); ctx.translate(x - 10, y - 10); ctx.fillStyle = paperPattern; ctx.fillRect(10, 10, w, h); ctx.restore();
   }
   // bar lines on top of the paper so time stays readable
   const bars = state.settings.bars;

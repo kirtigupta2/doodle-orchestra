@@ -143,10 +143,10 @@ function drawLocked(t) {
 
 function resetCanvas() { locker.reset(); bridge.hide(); wasPointing = false; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
 resetBtn.addEventListener('click', resetCanvas);
-let opacity = 0.5;
+let opacity = 0.12;
 addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R') resetCanvas();
-  if (e.key === '[' || e.key === ']') { opacity = Math.min(1, Math.max(0.3, opacity + (e.key === ']' ? 0.06 : -0.06))); bridge.setSheetAlpha(opacity); }
+  if (e.key === '[' || e.key === ']') { opacity = Math.min(0.8, Math.max(0.05, opacity + (e.key === ']' ? 0.05 : -0.05))); bridge.setSheetAlpha(opacity); }
 });
 
 goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });
