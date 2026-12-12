@@ -16,8 +16,8 @@ export class AppBridge {
   constructor(iframe) {
     this.f = iframe;
     this.rect = null; this.s = 1;
-    this.fx = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
-    this.fy = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
+    this.fx = new OneEuro({ minCutoff: 1.2, beta: 0.04 });
+    this.fy = new OneEuro({ minCutoff: 1.2, beta: 0.04 });
     this.mode = null;          // null | 'draw'
     this.target = null; this.t0 = 0; this.fired = null; this.grab = null;
     this.cursor = null; this.hover = null; this.progress = 0; this.penDown = false;

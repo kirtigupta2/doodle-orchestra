@@ -40,6 +40,31 @@ export function isPointing(lm, wasPointing = false) {
   return indexOut && curled >= (wasPointing ? 2 : 3);
 }
 
+// ---- 3D version: joint angles from MediaPipe's world landmarks (metres, wrist-centred). ----
+// Unlike flat screen distances these don't shrink when the finger points at the camera or the
+// hand is tilted/low in the frame, so the pointing pose is recognised from any direction.
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: (a.z || 0) - (b.z || 0) });
+const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const len3 = (a) => Math.hypot(a.x, a.y, a.z) || 1e-6;
+/** angle in degrees at joint b between a-b and c-b (180 = perfectly straight). */
+export function jointAngle(a, b, c) {
+  const u = sub(a, b), v = sub(c, b);
+  return Math.acos(Math.max(-1, Math.min(1, dot3(u, v) / (len3(u) * len3(v))))) * 180 / Math.PI;
+}
+/** finger straightness: the smaller of its two bend angles (PIP, DIP). base = MCP index. */
+export function fingerBend(w, base) {
+  return Math.min(jointAngle(w[base], w[base + 1], w[base + 2]), jointAngle(w[base + 1], w[base + 2], w[base + 3]));
+}
+/** Pointing = the index is clearly straighter than the other three fingers (relative, so a loosely
+ *  pointing hand low in the frame still counts). world = 21 world landmarks.
+ *  Enter: index >= 135 deg and 28 deg straighter than the straightest other finger.
+ *  Stay (hysteresis): index >= 120 deg and 16 deg straighter. */
+export function isPointing3D(world, wasPointing = false) {
+  const idx = fingerBend(world, 5);
+  const others = Math.max(...[9, 13, 17].map(b => fingerBend(world, b)));
+  return wasPointing ? (idx >= 120 && idx - others >= 16) : (idx >= 135 && idx - others >= 28);
+}
+
 /** the inside corner of the L (the web between thumb and index). */
 export function cornerOf(lm) {
   return { x: (lm[2].x + lm[5].x) / 2, y: (lm[2].y + lm[5].y) / 2 };

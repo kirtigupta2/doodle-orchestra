@@ -58,3 +58,26 @@ assert(isPointing(point()), 'index-only is pen down');
 assert(!isPointing(open()), 'open hand lifts pen');
 assert(!isPointing(fistH()), 'fist lifts pen');
 console.log('all gesture tests passed');
+
+// ---- 3D pointing (world landmarks): index must be clearly straighter than the other fingers ----
+import { isPointing3D, fingerBend } from '../src/ar/gesture.js';
+// a finger as 4 joints (MCP,PIP,DIP,TIP), unit bones; bend = angle at PIP and DIP in degrees (180 = straight)
+function finger(x, bend) {
+  const pts = [{ x, y: 0, z: 0 }]; let dir = Math.PI / 2;           // pointing "up"
+  const turn = Math.PI - (bend * Math.PI / 180);
+  for (let i = 1; i <= 3; i++) { const p = pts[i - 1]; pts.push({ x: p.x + Math.cos(dir), y: p.y + Math.sin(dir), z: 0 }); if (i >= 1) dir -= turn; }
+  return pts;
+}
+function worldHand(idx, others) {
+  const w = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
+  [[5, idx, 0], [9, others, 1], [13, others, 2], [17, others, 3]].forEach(([b, bend, k]) => finger(k * 0.3, bend).forEach((p, j) => { w[b + j] = p; }));
+  return w;
+}
+assert(Math.abs(fingerBend(worldHand(170, 90), 5) - 170) < 2, 'bend angle is measured');
+assert(isPointing3D(worldHand(170, 95)), 'straight index, curled others = pointing');
+assert(isPointing3D(worldHand(145, 100)), 'loosely pointing (index 145, others 100) still counts');
+assert(!isPointing3D(worldHand(172, 170)), 'open hand is not pointing');
+assert(!isPointing3D(worldHand(100, 95)), 'fist is not pointing');
+assert(!isPointing3D(worldHand(130, 110)), 'barely extended index does not start a stroke');
+assert(isPointing3D(worldHand(130, 110), true), '...but keeps one going (hysteresis)');
+console.log('3D pointing tests passed');

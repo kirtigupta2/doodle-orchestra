@@ -4,7 +4,7 @@ import './ar.css';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { FrameLocker, LOCK_SECONDS, isL, isPointing } from './gesture.js';
+import { FrameLocker, LOCK_SECONDS, isL, isPointing3D } from './gesture.js';
 import { AppBridge } from './bridge.js';
 
 const $ = s => document.querySelector(s);
@@ -17,7 +17,7 @@ const PINK = '#ff3ea5', GREEN = '#b6ff3b';
 let W = 640, H = 480;
 const locker = new FrameLocker({ w: W, h: H });
 let wasPointing = false;
-let handsPx = [];
+let handsPx = [], handsWorld = [];
 
 // The camera fills the whole window (object-fit: cover), so there are no black bars.
 // vmap says where the camera picture lands on screen, to place hand points correctly.
@@ -68,6 +68,7 @@ function loop(lm) {
     lastVideoTime = video.currentTime;
     const res = lm.detectForVideo(video, now);
     // mirror x so it matches the mirrored video; scale to canvas px
+    handsWorld = res.worldLandmarks || [];
     handsPx = (res.landmarks || []).map(h => h.map(p => ({ x: vmap.ox + (1 - p.x) * vmap.cw, y: vmap.oy + p.y * vmap.ch })));
     step(now / 1000);
     frames++;
@@ -80,26 +81,31 @@ function loop(lm) {
 
 // The index fingertip is the mouse (see bridge.js). Before the frame is locked, a hand making
 // an "L" belongs to the frame gesture, so it never clicks anything.
-// Fingertips can't comfortably reach the very edges of the camera picture (the hand leaves the
-// frame and tracking drops out), so stretch the reach: the lower part and the sides are mapped
-// out to the screen edges. The cursor sits exactly on the fingertip in the upper/middle area.
-const REACH = { yStart: 0.55, yEnd: 0.84, xMargin: 0.04 };
-export function reach(p) {
-  const y0 = REACH.yStart * H, y1 = REACH.yEnd * H;
-  const y = p.y > y0 ? Math.min(H, y0 + (p.y - y0) * (H - y0) / (y1 - y0)) : p.y;
-  const m = REACH.xMargin * W;
-  const x = Math.max(0, Math.min(W, (p.x - m) / (W - 2 * m) * W));
-  return { x, y };
+// Tracking blips are common (a frame or two where the pose flickers or the hand vanishes), so the
+// pointing state is debounced: it switches on after ~60 ms and off after ~140 ms, and a hand that
+// disappears for under 150 ms keeps its last state instead of breaking the line or click.
+let ptState = false, ptDiffSince = null, lastSeen = -1;
+function debounce(raw, t) {
+  if (raw === ptState) { ptDiffSince = null; return ptState; }
+  if (ptDiffSince === null) ptDiffSince = t;
+  if (t - ptDiffSince >= (raw ? 0.06 : 0.14)) { ptState = raw; ptDiffSince = null; }
+  return ptState;
 }
 
 function pointer(t, skipL) {
-  let hand = null;
-  for (const h of handsPx) {
-    if (skipL && isL(h)) continue;
-    if (!hand || isPointing(h, wasPointing)) hand = h;
+  let best = -1;
+  handsPx.forEach((h, i) => {
+    if (skipL && isL(h)) return;
+    if (best < 0 || isPointing3D(handsWorld[i], wasPointing)) best = i;
+  });
+  if (best < 0) {                                   // no usable hand
+    if (t - lastSeen < 0.15) return;                // short dropout: keep going
+    ptState = false; ptDiffSince = null; wasPointing = false;
+    bridge.update(t, null, false); return;
   }
-  wasPointing = hand ? isPointing(hand, wasPointing) : false;
-  bridge.update(t, hand && reach(hand[8]), wasPointing);
+  lastSeen = t;
+  wasPointing = debounce(isPointing3D(handsWorld[best], wasPointing), t);
+  bridge.update(t, handsPx[best][8], wasPointing);   // cursor = exactly the fingertip
 }
 
 function step(t) {
@@ -180,4 +186,4 @@ addEventListener('keydown', e => {
 });
 
 goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });
-window.__ar = { locker, bridge, reach };
+window.__ar = { locker, bridge };

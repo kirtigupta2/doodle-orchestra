@@ -2,6 +2,9 @@
    Panels stay pinned where the web app normally puts them (name card top-left, Layers on the
    left edge, Settings on the right edge). The sheet is the user's locked frame in the middle
    (--ar-x/y/w/h, set by bridge.js) and the tool dock sits on the panels' bottom line. The camera is the page. */
+/* Panels and the dock end well above the bottom edge: fingertips can't reach the very bottom of
+   the camera picture, and the cursor must stay exactly on the fingertip (no remapping). */
+html.ar { --ar-bottom: clamp(var(--pad), 14vh, 140px); }
 html.ar, html.ar body { background: transparent !important; }
 html.ar .shell { position: fixed; inset: 0; padding: 0; display: block; }
 html.ar .stage-col { position: static; }
@@ -9,7 +12,7 @@ html.ar #stage { position: fixed; inset: auto; left: var(--ar-x); top: var(--ar-
 
 /* dock: centred between the side panels, its bottom edge on the same line as theirs */
 html.ar .dock {
-  position: fixed; top: auto; bottom: var(--pad); left: 50%;
+  position: fixed; top: auto; bottom: var(--ar-bottom); left: 50%;
   transform: translateX(-50%) scale(var(--ar-dock-scale, 1)); transform-origin: 50% 100%;
   max-width: none; width: max-content; z-index: 4;
 }
@@ -25,7 +28,7 @@ html.ar .title { font-size: 14px; margin-top: 2px; }
 /* Layers + Maestro on the left edge, Settings on the right edge, both below the name card */
 html.ar .panel, html.ar .settings {
   position: fixed; display: block; grid-column: auto; grid-row: auto; width: var(--side);
-  top: calc(var(--pad) + 68px + 14px); bottom: var(--pad); max-height: none; overflow-y: auto; z-index: 5;
+  top: calc(var(--pad) + 68px + 14px); bottom: var(--ar-bottom); max-height: none; overflow-y: auto; z-index: 5;
   background: rgba(255,255,255,.96); backdrop-filter: blur(8px); box-shadow: var(--shadow);
 }
 html.ar .panel { left: var(--pad); }
