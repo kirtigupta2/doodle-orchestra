@@ -30,3 +30,6 @@ html.ar .panel { left: var(--pad); }
 html.ar .settings { display: flex; right: var(--pad); left: auto; }
 html.ar .panel-close, html.ar .settings-close { display: none !important; }
 html.ar ::-webkit-scrollbar { display: none; }
+
+/* before the frame is locked: panels only (no sheet, dock or intro card yet) */
+html.ar-pre .dock, html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }

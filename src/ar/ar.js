@@ -29,7 +29,7 @@ function fit() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   locker.setView({ w: W, h: H });
 }
-addEventListener('resize', fit);
+addEventListener('resize', () => { fit(); if (locker.state !== 'locked') bridge.preview({ w: W, h: H }); });
 
 function setStatus(s) { if (statusEl.textContent !== s) statusEl.textContent = s; }
 
@@ -43,6 +43,7 @@ async function start() {
     return;
   }
   fit();
+  bridge.preview({ w: W, h: H });   // panels are visible straight away
   setStatus('Loading hand tracking…');
   const fileset = { wasmLoaderPath: wasmLoader, wasmBinaryPath: wasmBinary };
   const opts = (delegate) => ({
@@ -141,7 +142,7 @@ function drawLocked(t) {
   }
 }
 
-function resetCanvas() { locker.reset(); bridge.hide(); wasPointing = false; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
+function resetCanvas() { locker.reset(); bridge.preview({ w: W, h: H }); wasPointing = false; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
 resetBtn.addEventListener('click', resetCanvas);
 let opacity = 0.12;
 addEventListener('keydown', e => {

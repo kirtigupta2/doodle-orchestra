@@ -249,7 +249,8 @@ const isSilent = id => ui.muted[id] || (Object.values(ui.solo).some(Boolean) && 
 
 function frame() {
   const progress = audio.ready ? audio.progress(state.settings.bars) : 0;
-  drawBackground(); drawBoard(audio.playing || progress > 0 ? progress : 0);
+  drawBackground();
+  if (!(AR && window.__hideSheet)) drawBoard(audio.playing || progress > 0 ? progress : 0);   // AR: no sheet until the frame is locked
   requestAnimationFrame(frame);
 }
 

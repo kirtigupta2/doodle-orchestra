@@ -44,19 +44,37 @@ export class AppBridge {
     }
   }
 
-  /** line the app's sheet up with the locked rect. rect + stage are in stage px. */
-  layout(rect, stage) {
-    this.rect = rect; this.stage = stage;
+  _size(stage) {
+    this.stage = stage;
     // normally 1:1 so buttons keep their real size; shrink only on very small stages
     this.s = Math.min(1, stage.w / MIN_W, stage.h / MIN_H);
-    const s = this.s, st = this.f.style;
+    const st = this.f.style;
     st.left = '0px'; st.top = '0px';
-    st.width = stage.w / s + 'px'; st.height = stage.h / s + 'px';
-    st.transformOrigin = '0 0'; st.transform = `scale(${s})`;
-    const root = this.doc.documentElement.style;
+    st.width = stage.w / this.s + 'px'; st.height = stage.h / this.s + 'px';
+    st.transformOrigin = '0 0'; st.transform = `scale(${this.s})`;
+  }
+  _vars(rect) {
+    const root = this.doc.documentElement.style, s = this.s;
     root.setProperty('--ar-x', rect.x / s + 'px'); root.setProperty('--ar-y', rect.y / s + 'px');
     root.setProperty('--ar-w', rect.w / s + 'px'); root.setProperty('--ar-h', rect.h / s + 'px');
-    st.visibility = 'visible';
+  }
+
+  /** before the frame is locked: show only the panels (name card, Layers, Settings). */
+  async preview(stage) {
+    await this._ready;
+    this.release(); this.rect = null;
+    this._size(stage);
+    this._vars({ x: stage.w * 0.26, y: stage.h * 0.2, w: stage.w * 0.48, h: stage.h * 0.6 });
+    this.doc.documentElement.classList.add('ar-pre'); this.win.__hideSheet = true;
+    this.f.style.visibility = 'visible';
+  }
+
+  /** line the app's sheet up with the locked rect. rect + stage are in stage px. */
+  layout(rect, stage) {
+    this.rect = rect;
+    this._size(stage); this._vars(rect);
+    this.doc.documentElement.classList.remove('ar-pre'); this.win.__hideSheet = false;
+    this.f.style.visibility = 'visible';
   }
   setSheetAlpha(a) { this.win.__sheetAlpha = a; }
   hide() { this.f.style.visibility = 'hidden'; this.release(); this.rect = null; }
