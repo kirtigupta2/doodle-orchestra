@@ -14,3 +14,8 @@ html, body { margin: 0; height: 100%; background: #0b0d0e; color: #fff; font-fam
 #gate p { margin: 0; opacity: .6; font-size: 14px; }
 #soundHint { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9; padding: 8px 14px; border-radius: 12px; background: rgba(30,30,28,.92); color: #fff; font: 500 13px Inter, system-ui, sans-serif; pointer-events: none; }
 #soundHint[hidden] { display: none; }
+
+:root { --pad: clamp(16px, 2.8vw, 40px); --side: clamp(262px, 19.2vw, 277px); }
+/* Back to normal mode: top-right, over the Settings column, bottom edge level with the name card (91px) */
+#exit { position: fixed; z-index: 8; right: var(--pad); top: calc(var(--pad) + 91px - 40px); width: var(--side); height: 40px; display: grid; place-items: center; border-radius: 12px; background: #1E1E1C; color: #fff; font: 500 15px Inter, system-ui, sans-serif; text-decoration: none; }
+#exit:hover { background: #38382F; }

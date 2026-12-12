@@ -12,7 +12,11 @@ const video = $('#cam'), cv = $('#fx'), ctx = cv.getContext('2d');
 const appFrame = $('#app'), gate = $('#gate'), goBtn = $('#go');
 const bridge = new AppBridge(appFrame);
 const stage = $('#stage'), statusEl = $('#status'), resetBtn = $('#reset'), dbg = $('#debug');
-const PINK = '#ff3ea5', GREEN = '#b6ff3b';
+const PINK = '#ff3ea5';
+// Finger colours (used for nothing else in the UI): the index finger is cyan, the other fingers yellow.
+const INDEX_COLOR = '#00e5ff', REST_COLOR = '#ffd400';
+const MAP_SECONDS = 1.0;           // show both hands this long so the fingers can be mapped
+let mapped = false, mapSince = null, mapLast = -10, mapProg = 0, mapFlash = -10;
 
 let W = 640, H = 480;
 const locker = new FrameLocker({ w: W, h: H });
@@ -112,7 +116,17 @@ function pointer(t, preLock) {
   bridge.update(t, handsPx[best][8], ptState);       // cursor = exactly the fingertip
 }
 
+// Step 1: "Show both hands". Both hands are drawn with every finger coloured (index vs the rest) so
+// you can see they are read correctly. After about a second the fingers are mapped, the skeletons
+// disappear, and from then on only the index fingertip is drawn.
+function updateMapping(t) {
+  if (handsPx.length >= 2) { if (mapSince === null) mapSince = t; mapLast = t; mapProg = Math.min(1, (t - mapSince) / MAP_SECONDS); }
+  else if (mapSince !== null && t - mapLast > 0.5) { mapSince = null; mapProg = 0; }
+  if (mapProg >= 1) { mapped = true; mapFlash = t; }
+}
+
 function step(t) {
+  if (!mapped) { updateMapping(t); return; }
   if (locker.state !== 'locked') {
     locker.update(t, handsPx);
     if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; bridge.layout(locker.locked, { w: W, h: H }); }
@@ -125,12 +139,7 @@ function step(t) {
 let flashT = -10;
 function draw(t) {
   ctx.clearRect(0, 0, W, H);
-  // small markers on every tracked hand
-  for (const h of handsPx) {
-    const l = isL(h);
-    ctx.fillStyle = l ? GREEN : 'rgba(255,255,255,.45)';
-    for (const i of [4, 8]) { ctx.beginPath(); ctx.arc(h[i].x, h[i].y, 4, 0, 7); ctx.fill(); }
-  }
+  if (!mapped) { drawMapping(); return; }
 
   if (locker.state === 'locked') return drawLocked(t);
 
@@ -152,9 +161,37 @@ function draw(t) {
     ctx.restore();
     setStatus('Hold still…');
   } else {
-    setStatus(handsPx.length ? 'Make an L with each hand, like a camera frame' : 'Show both hands');
+    setStatus(t - mapFlash < 1.2 ? 'Fingers mapped ✓' : 'Make an L with each hand, like a camera frame');
   }
   drawPointer();
+}
+
+const FINGERS = { thumb: [1, 2, 3, 4], index: [5, 6, 7, 8], middle: [9, 10, 11, 12], ring: [13, 14, 15, 16], pinky: [17, 18, 19, 20] };
+function drawMapping() {
+  for (const h of handsPx) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // palm outline, neutral
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (const i of [0, 5, 9, 13, 17, 0]) ctx.lineTo(h[i].x, h[i].y); ctx.stroke();
+    for (const [name, ids] of Object.entries(FINGERS)) {
+      const col = name === 'index' ? INDEX_COLOR : REST_COLOR;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(h[0].x, h[0].y);
+      for (const i of ids) ctx.lineTo(h[i].x, h[i].y); ctx.stroke();
+      for (const i of ids) { ctx.beginPath(); ctx.arc(h[i].x, h[i].y, i === ids[3] ? 6 : 4, 0, 7); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  // legend + progress
+  ctx.save(); ctx.font = '500 14px Inter, sans-serif'; ctx.textBaseline = 'middle';
+  const lx = W / 2 - 150, ly = 76;
+  ctx.fillStyle = INDEX_COLOR; ctx.beginPath(); ctx.arc(lx, ly, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText('index finger', lx + 14, ly);
+  ctx.fillStyle = REST_COLOR; ctx.beginPath(); ctx.arc(lx + 130, ly, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText('other fingers', lx + 144, ly);
+  if (mapProg > 0) { ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W / 2 - 90, ly + 18, 180, 4); ctx.fillStyle = INDEX_COLOR; ctx.fillRect(W / 2 - 90, ly + 18, 180 * mapProg, 4); }
+  ctx.restore();
+  setStatus(handsPx.length >= 2 ? 'Keep both hands in view…' : 'Show both hands so I can map your fingers');
 }
 
 function drawLocked(t) {
@@ -176,8 +213,9 @@ function drawPointer() {
       ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = PINK;
       ctx.beginPath(); ctx.arc(c.x, c.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bridge.progress); ctx.stroke();
     }
-    ctx.fillStyle = bridge.penDown ? PINK : '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(c.x, c.y, bridge.penDown ? 8 : 6, 0, 7); ctx.fill(); ctx.stroke();
+    // the only thing drawn on the hand: the index fingertip
+    ctx.fillStyle = INDEX_COLOR; ctx.strokeStyle = '#fff'; ctx.lineWidth = bridge.penDown ? 3 : 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, bridge.penDown ? 9 : 6, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
 
@@ -202,4 +240,4 @@ function armSound() {
 function begin() { gate.style.display = 'none'; start(); armSound(); }
 goBtn.addEventListener('click', begin);
 if (new URLSearchParams(location.search).has('go')) begin();   // arrived from the web app: no extra screen
-window.__ar = { locker, bridge };
+window.__ar = { locker, bridge, feed(px, world, t) { handsPx = px; handsWorld = world; step(t); }, get mapped() { return mapped; } };

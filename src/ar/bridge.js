@@ -205,10 +205,10 @@ export class AppBridge {
       this.target = this.fired = null; this.progress = 0; this.hover = null;
       this._ptr('pointermove', p, 0); return;
     }
-    if (this._edgeScroll(el, p)) { this.target = null; this.hover = null; this.progress = 0; return; }
-
     // Sticky target: tremble near a button's edge must not switch target or restart the hold.
+    // Gestures drive only the bottom toolbar. The name card, Layers and Settings are mouse-only in AR.
     let target = this._interactive(el);
+    if (target && !target.closest('.dock')) target = null;
     const st0 = this._tel;
     if (st0 && st0.isConnected && st0 !== target) {
       const b = st0.getBoundingClientRect(), m = STICKY;

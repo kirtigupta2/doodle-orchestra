@@ -46,6 +46,18 @@ const p = lk.progress;
 for (let i = 0; i < 6; i++, t += 1 / 30) lk.update(t, []);
 lk.update(t, [hand(300, 200, 1), hand(800, 500, -1)]);
 assert(lk.progress >= p - 0.02, 'short dropout kept progress ' + lk.progress + ' vs ' + p);
+// 5b) a 0.8s dropout is forgiven, a 1.3s one resets (limit is 1 second)
+lk = new FrameLocker({ w: 1280, h: 720 });
+for (t = 0; t < 2; t += 1 / 30) lk.update(t, [hand(300, 200, 1), hand(800, 500, -1)]);
+const p2 = lk.progress;
+for (let i = 0; i < 24; i++, t += 1 / 30) lk.update(t, []);
+lk.update(t, [hand(300, 200, 1), hand(800, 500, -1)]);
+assert(lk.progress >= p2 - 0.02, '0.8s dropout kept progress');
+lk = new FrameLocker({ w: 1280, h: 720 });
+for (t = 0; t < 2; t += 1 / 30) lk.update(t, [hand(300, 200, 1), hand(800, 500, -1)]);
+for (let i = 0; i < 40; i++, t += 1 / 30) lk.update(t, []);
+lk.update(t, [hand(300, 200, 1), hand(800, 500, -1)]);
+assert(lk.progress < 0.1, '1.3s dropout reset the countdown');
 // 6) rectangle too small never locks
 lk = new FrameLocker({ w: 1280, h: 720 });
 for (t = 0; t < 5; t += 1 / 30) lk.update(t, [hand(300, 200, 1), hand(330, 230, -1)]);

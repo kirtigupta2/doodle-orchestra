@@ -6,7 +6,7 @@
 import { OneEuro } from './filter.js';
 
 export const LOCK_SECONDS = 3;
-const LOST_GRACE = 0.45;      // seconds of tracking dropout we forgive
+const LOST_GRACE = 1.0;       // seconds of tracking dropout we forgive (a hand lost for longer resets the countdown)
 const MIN_SIDE = 0.14;        // rectangle sides must be at least this fraction of the shorter view side
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
