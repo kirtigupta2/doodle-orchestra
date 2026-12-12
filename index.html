@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doodle Orchestra</title>
+  <meta name="claude:search" content="A laptop web music maker where you draw lines on a light graph-paper canvas with coloured instrument markers, and each line plays back in tune and on the beat. Pick flute, guitar, piano, strings or bass, draw higher for higher notes and zigzags for quicker notes, then play, layer and export as MIDI. Similar to a drawing-based sequencer or doodle synth." />
+  <meta name="description" content="Draw how you hear music. Doodle Orchestra turns lines into in-tune, on-beat music — no music theory needed." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 22 C10 6 14 26 20 12 S28 10 28 16' fill='none' stroke='%230F8A68' stroke-width='4' stroke-linecap='round'/></svg>" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="board" aria-label="Drawing canvas. Draw lines to make music."></canvas>
+
+    <div class="shell">
+      <!-- header: name + file menu -->
+      <header class="head">
+        <div class="brand-card">
+          <div class="brand-row">
+            <span class="wordmark">Doodle Orchestra</span>
+            <button class="drop" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="fileMenu" aria-label="File menu">
+              <img src="/ui/arrow-drop-down.svg" width="40" height="40" alt="" />
+            </button>
+          </div>
+          <input id="title" class="title" placeholder="Name the file" aria-label="File name" spellcheck="false" />
+          <div class="menu" id="fileMenu" role="menu" aria-label="File">
+            <button role="menuitem" id="menuNew"><b>New file</b><span>Empty sheet, default settings</span></button>
+            <button role="menuitem" id="menuDemo"><b>Play demo</b><span>Load an example doodle and play it</span></button>
+            <div class="sub">
+              <button role="menuitem" id="downloadBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="downloadMenu"><b>Download</b><span class="chev" aria-hidden="true">›</span></button>
+              <div class="menu submenu" id="downloadMenu" role="menu" aria-label="Download">
+                <button role="menuitem" id="exportMidi"><b>MIDI file</b><span>Open in Riffle, GarageBand, Ableton…</span></button>
+                <button role="menuitem" id="exportAudio"><b>Audio recording</b><span>One loop, with reverb</span></button>
+                <button role="menuitem" id="exportJson"><b>Doodle file</b><span>Save your lines to reopen later</span></button>
+                <hr />
+                <button role="menuitem" id="importJson"><b>Open doodle file…</b><span>Load a saved .doodle.json</span></button>
+              </div>
+            </div>
+          </div>
+          <input type="file" id="fileIn" accept=".json" hidden />
+        </div>
+        <div class="head-actions">
+          <button class="pill settings-btn" id="settingsBtn" aria-expanded="false" aria-controls="fields">Settings</button>
+          <button class="pill panel-btn" id="panelBtn" aria-expanded="false" aria-controls="panel">Layers</button>
+        </div>
+      </header>
+
+      <!-- left: layers + maestro -->
+      <aside class="card panel" id="panel" aria-label="Layers and Maestro">
+        <h2>Layers <button class="icon-btn panel-close" id="panelClose" aria-label="Close layers">✕</button></h2>
+        <ul id="layers" class="layers"></ul>
+
+        <h2 class="mt">Maestro <span class="chip">rule-based helper</span></h2>
+        <div id="maestro" class="maestro"></div>
+
+        <details class="vocab">
+          <summary>How lines sound</summary>
+          <ul>
+            <li><i class="v up"></i><span><b>Higher</b> on the sheet → higher notes</span></li>
+            <li><i class="v flat"></i><span><b>Flat, smooth</b> → long, steady notes</span></li>
+            <li><i class="v zig"></i><span><b>Zigzag</b> → quick, busy notes</span></li>
+            <li><i class="v thick"></i><span><b>Thicker / harder</b> → louder</span></li>
+            <li><i class="v gap"></i><span><b>Gap</b> → silence</span></li>
+            <li><i class="v loop"></i><span><b>Loop back</b> over itself → notes stack together</span></li>
+            <li><i class="v up"></i><span><b>Follow my line</b> (per line) → every note the curve passes through</span></li>
+          </ul>
+          <p class="fine">Every note is nudged to the nearest note of the mood and lands on the beat — unless Free pitch is on.</p>
+        </details>
+      </aside>
+
+      <!-- centre: the sheet, with the tool dock inside it -->
+      <main class="stage-col">
+        <div id="stage" aria-hidden="true"></div>
+        <div class="dock">
+        <nav class="tray" aria-label="Tools">
+          <button class="tool" data-tool="select" title="Select & move (V)"><svg viewBox="0 0 24 24"><path d="M6 3l12 9-5.5 1.2L15 20l-2.6 1.1-2.6-6.7L6 18z"/></svg></button>
+          <button class="tool" data-tool="draw" title="Draw (D)"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.8L16 4.4a2 2 0 012.8 0l.8.8a2 2 0 010 2.8L8.8 18.8zM14.5 6l3.5 3.5"/></svg></button>
+          <button class="tool" data-tool="erase" title="Erase (E)"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-9.5 9.5H6L3.5 16zM9 20h11M8.5 9.5l5 5"/></svg></button>
+          <div class="divider"></div>
+          <div class="pens" id="pens"></div>
+          <div class="divider"></div>
+          <div class="sizes" role="radiogroup" aria-label="Brush size">
+            <button class="size" data-size="3" title="Fine line (soft)"><i style="width:4px;height:4px"></i></button>
+            <button class="size" data-size="7" title="Medium line"><i style="width:8px;height:8px"></i></button>
+            <button class="size" data-size="12" title="Bold line (loud)"><i style="width:13px;height:13px"></i></button>
+          </div>
+          <div class="divider"></div>
+          <button class="tool" id="undoBtn" title="Undo (⌘Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+          <button class="tool" id="redoBtn" title="Redo (⇧⌘Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
+          <button class="tool" id="clearBtn" title="Clear everything"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          <div class="divider"></div>
+          <button class="play-btn" id="playBtn" aria-label="Play (Space)" title="Play / pause (Space)">
+            <img class="i-play" src="/ui/play.svg" width="48" height="48" alt="" />
+            <svg class="i-pause" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path fill="#757575" fill-rule="evenodd" d="M24 6a18 18 0 1 0 0 36 18 18 0 0 0 0-36Zm-5.5 11.5a1.5 1.5 0 0 1 1.5-1.5h1.5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H20a1.5 1.5 0 0 1-1.5-1.5v-13Zm7.5 0a1.5 1.5 0 0 1 1.5-1.5H29a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 29 32h-1.5a1.5 1.5 0 0 1-1.5-1.5v-13Z"/></svg>
+          </button>
+        </nav>
+        </div>
+        <div class="onboard card" id="onboard" role="dialog" aria-labelledby="obTitle">
+          <h1 id="obTitle">Draw how you hear it.</h1>
+          <ol>
+            <li>Pick an instrument marker at the bottom.</li>
+            <li>Draw a line on the sheet: higher is higher, zigzag is quicker, thicker is louder.</li>
+            <li>Press play (or <kbd>Space</kbd>). It stays in tune and on the beat.</li>
+          </ol>
+          <div class="ob-actions">
+            <button class="btn primary" id="obStart">Start drawing</button>
+            <button class="btn" id="obDemo">Hear a demo first</button>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </main>
+
+      <!-- right: music settings -->
+      <aside class="card settings" id="fields" aria-label="Music settings">
+        <h2>Settings <button class="icon-btn settings-close" id="settingsClose" aria-label="Close settings">✕</button></h2>
+        <span class="status" id="status">Loading sounds…</span>
+        <label class="field">
+          <span class="lbl">Speed</span>
+          <input type="range" id="bpm" min="60" max="160" value="96" />
+          <span class="val" id="bpmVal">96</span>
+          <span class="hint" id="bpmHint">How fast the beat goes, counted in beats per minute (BPM).</span>
+        </label>
+        <label class="field">
+          <span class="lbl">Mood</span>
+          <select id="mood"></select>
+        </label>
+        <form class="custom-mood" id="customMood" hidden>
+          <label class="lbl" for="moodText">Describe your mood</label>
+          <div class="cm-row">
+            <input id="moodText" type="text" maxlength="80" placeholder="e.g. rainy night in Pune" autocomplete="off" />
+            <button class="btn primary" type="submit">Match</button>
+          </div>
+          <p class="cm-out" id="moodOut" aria-live="polite"></p>
+        </form>
+        <label class="field">
+          <span class="lbl">Home note</span>
+          <select id="root"></select>
+          <span class="hint" id="rootHint">The note your tune feels settled on. Melodies sound finished when they end here. Changing it moves the whole song higher or lower.</span>
+        </label>
+        <label class="field">
+          <span class="lbl">Length</span>
+          <select id="bars"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select>
+          <span class="hint" id="barsHint">How long your loop runs before it starts again. One bar is four beats.</span>
+        </label>
+        <label class="toggle" title="Turns off the safety net: every note is allowed, nothing is snapped to the mood. For people who know what they want.">
+          <input type="checkbox" id="free" /><span class="sw"></span><span>Free pitch</span>
+        </label>
+        <label class="toggle" title="Show the note lines and names for the selected instrument">
+          <input type="checkbox" id="grid" /><span class="sw"></span><span>Note grid</span>
+        </label>
+        <p class="fine">Changing the mood or home note re-tunes every line.</p>
+      </aside>
+
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

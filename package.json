@@ -1,0 +1,24 @@
+{
+  "name": "doodle-orchestra",
+  "version": "1.0.0",
+  "description": "Draw how you hear music. Lines become in-tune, on-beat music.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/sorts-mill-goudy": "^5.3.1",
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  },
+  "type": "module",
+  "private": true
+}
