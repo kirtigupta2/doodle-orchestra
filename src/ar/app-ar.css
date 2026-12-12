@@ -41,3 +41,4 @@ html.ar .panel > *, html.ar .settings > * { zoom: var(--pz, 1); }
 
 /* before the frame is locked: panels + dock only (no sheet or intro card yet) */
 html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }
+html.ar .onboard { display: none !important; }

@@ -676,7 +676,7 @@ $('#obDemo').addEventListener('click', async () => { await audio.unlock(); loadD
 resize();
 const hadWork = load();
 syncControls(); renderPens(); changed();
-if (!hadWork) $('#onboard').classList.add('show');
+if (!hadWork && !AR) $('#onboard').classList.add('show');   // no intro card in AR mode
 requestAnimationFrame(frame);
 audio.init(p => { $('#status').textContent = p < 1 ? `Loading sounds ${Math.round(p * 5)}/5` : ''; }).then(() => {
   audio.setTempo(state.settings.bpm); audio.setLoop(state.settings.bars); audio.schedule(ui.notes);
