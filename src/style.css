@@ -83,6 +83,8 @@ button { cursor: pointer; }
 
 /* ---------- side panels ---------- */
 .panel, .settings { position: relative; grid-row: 2; min-height: 0; overflow-y: auto; padding: 18px 16px; }
+.panel, .settings { scrollbar-width: none; -ms-overflow-style: none; }   /* scrolls, but no visible scrollbar */
+.panel::-webkit-scrollbar, .settings::-webkit-scrollbar { display: none; }
 .panel { grid-column: 1; }
 .settings { grid-column: 3; display: flex; flex-direction: column; gap: 14px; }
 .panel h2, .settings h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
