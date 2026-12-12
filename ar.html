@@ -9,12 +9,14 @@
 <body>
   <div id="stage">
     <video id="cam" playsinline muted></video>
+    <iframe id="app" src="/" title="Doodle Orchestra" allow="autoplay"></iframe>
     <canvas id="fx"></canvas>
   </div>
   <div id="hud">
     <div id="status">Starting camera…</div>
     <button id="reset" hidden>Reset canvas (R)</button>
   </div>
+  <div id="gate"><button id="go">Start AR</button><p>Turns on your camera and the sound.</p></div>
   <div id="debug"></div>
   <script type="module" src="/src/ar/ar.js"></script>
 </body>

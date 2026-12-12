@@ -5,18 +5,18 @@ import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import { FrameLocker, LOCK_SECONDS, isL, isPointing } from './gesture.js';
-import { OneEuro } from './filter.js';
+import { AppBridge } from './bridge.js';
 
 const $ = s => document.querySelector(s);
 const video = $('#cam'), cv = $('#fx'), ctx = cv.getContext('2d');
+const appFrame = $('#app'), gate = $('#gate'), goBtn = $('#go');
+const bridge = new AppBridge(appFrame);
 const stage = $('#stage'), statusEl = $('#status'), resetBtn = $('#reset'), dbg = $('#debug');
 const PINK = '#ff3ea5', GREEN = '#b6ff3b';
 
 let W = 640, H = 480;
 const locker = new FrameLocker({ w: W, h: H });
-let strokes = [];            // points stored relative to the locked rect (0..1) so they stay put
-let pen = null;
-let penDown = false, cursor = null;
+let wasPointing = false;
 let handsPx = [];
 
 function fit() {
@@ -77,30 +77,19 @@ function loop(lm) {
 function step(t) {
   if (locker.state !== 'locked') {
     locker.update(t, handsPx);
-    if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; }
+    if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; bridge.layout(locker.locked); }
     return;
   }
-  // locked: the index fingertip is the pen. Point with just the index finger to draw;
-  // open hand or fist lifts the pen.
-  const r = locker.locked;
-  cursor = null;
+  // locked: the index fingertip is the mouse (see bridge.js)
   let hand = null;
+  const r = locker.locked;
   for (const h of handsPx) {
     const tip = h[8];
-    if (tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h) { hand = h; break; }
+    if (tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h) { if (!hand || isPointing(h, wasPointing)) hand = h; }
   }
-  if (!hand) { penDown = false; endStroke(); return; }
-  if (!pen) pen = { fx: new OneEuro({ minCutoff: 1.2, beta: 0.02 }), fy: new OneEuro({ minCutoff: 1.2, beta: 0.02 }) };
-  penDown = isPointing(hand, penDown); // point with the index finger = pen down
-  const x = pen.fx.filter(hand[8].x, t), y = pen.fy.filter(hand[8].y, t);
-  cursor = { x, y };
-  if (penDown) {
-    const p = { x: (x - r.x) / r.w, y: (y - r.y) / r.h };
-    if (!pen.cur) { pen.cur = []; strokes.push(pen.cur); }
-    pen.cur.push(p);
-  } else endStroke(true);
+  wasPointing = hand ? isPointing(hand, wasPointing) : false;
+  bridge.update(t, hand && hand[8], wasPointing);
 }
-function endStroke(keepFilter) { if (pen) { pen.cur = null; if (!keepFilter) { pen.fx.reset(); pen.fy.reset(); } } }
 
 let flashT = -10;
 function draw(t) {
@@ -138,40 +127,33 @@ function draw(t) {
 
 function drawLocked(t) {
   const r = locker.locked;
-  // dim everything outside the canvas a little
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.fillStyle = 'rgba(0,0,0,.28)';           // dim everything outside the canvas a little
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
-  // see-through dotted sheet (~25% opacity)
-  ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,.55)';
-  const gap = 24;
-  for (let y = r.y + gap / 2; y < r.y + r.h; y += gap) for (let x = r.x + gap / 2; x < r.x + r.w; x += gap) ctx.fillRect(x - 1, y - 1, 2, 2);
-  // strokes (stored relative to the rect, so they never move)
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const s of strokes) {
-    if (s.length < 2) continue;
-    const pts = s.map(p => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
-    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length - 1; i++) { const m = { x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 }; ctx.quadraticCurveTo(pts[i].x, pts[i].y, m.x, m.y); }
-    ctx.lineTo(pts.at(-1).x, pts.at(-1).y);
-    ctx.shadowColor = GREEN; ctx.shadowBlur = 14; ctx.strokeStyle = GREEN; ctx.lineWidth = 6; ctx.stroke();
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#f4ffd6'; ctx.lineWidth = 2; ctx.stroke();
-  }
-  ctx.restore();
-  // border, flashing briefly when it locks
-  const f = Math.max(0, 1 - (t - flashT) / 0.6);
+  const f = Math.max(0, 1 - (t - flashT) / 0.6); // border flashes briefly when it locks
   ctx.strokeStyle = PINK; ctx.lineWidth = 3 + 6 * f; ctx.shadowColor = PINK; ctx.shadowBlur = 16 * f;
   ctx.strokeRect(r.x, r.y, r.w, r.h);
   ctx.restore();
-  if (cursor) {
-    ctx.fillStyle = penDown ? PINK : '#fff'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, penDown ? 8 : 6, 0, 7); ctx.fill();
+  const hb = bridge.hover;                       // the button you are aiming at
+  if (hb) { ctx.strokeStyle = PINK; ctx.lineWidth = 3; ctx.strokeRect(hb.x - 2, hb.y - 2, hb.w + 4, hb.h + 4); }
+  const c = bridge.cursor;
+  if (c) {
+    if (bridge.progress > 0) {                   // dwell ring
+      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = PINK;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bridge.progress); ctx.stroke();
+    }
+    ctx.fillStyle = bridge.penDown ? PINK : '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(c.x, c.y, bridge.penDown ? 8 : 6, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
 
-function resetCanvas() { locker.reset(); strokes = []; pen = null; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
+function resetCanvas() { locker.reset(); bridge.hide(); wasPointing = false; resetBtn.hidden = true; setStatus('Make an L with each hand, like a camera frame'); }
 resetBtn.addEventListener('click', resetCanvas);
-addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') resetCanvas(); });
+let opacity = 0.82;
+addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') resetCanvas();
+  if (e.key === '[' || e.key === ']') { opacity = Math.min(1, Math.max(0.3, opacity + (e.key === ']' ? 0.06 : -0.06))); appFrame.style.opacity = opacity; }
+});
 
-start();
+goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });
+window.__ar = { locker, bridge };

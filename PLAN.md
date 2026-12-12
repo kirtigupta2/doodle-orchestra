@@ -45,3 +45,11 @@ Draw music in the air with your index finger, in front of a laptop webcam. The c
 - Lighting and webcam quality affect tracking. Add a "tracking lost" indicator.
 - Hand jitter: tune filter strength by testing.
 - Both hands needed for the frame gesture, but only one for drawing. Make sure the frame gesture is never read during drawing after lock.
+
+## Update: full web app inside the locked canvas
+The locked rectangle now hosts the real web app (an iframe of `/`, scaled to fit, ~82% opaque so the camera shows through). All panels are there: name card + file menu, Layers/Maestro, Settings, tool dock, play button. The index fingertip acts as the mouse (`src/ar/bridge.js`):
+- point over the sheet = draw; open hand or fist = pen up
+- point at any button and hold ~0.7 s (ring fills) = click
+- point at the speed slider and hold ~0.35 s = grab it, then slide
+- dropdowns (mood, home note, length) open a big option list you pick the same way
+- `[` / `]` change how see-through the app is; `R` resets the canvas

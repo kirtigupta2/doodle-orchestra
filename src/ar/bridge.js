@@ -1,0 +1,164 @@
+// Bridge: the real Doodle Orchestra web app runs inside an <iframe> that is scaled into the
+// locked rectangle. The index fingertip becomes the mouse:
+//   • pointing over the drawing sheet  -> draws (pointerdown / move / up on the canvas)
+//   • pointing at any button/menu/etc.  -> hold ~0.7 s to click it (a ring fills)
+//   • pointing at the speed slider      -> hold briefly to grab it, then slide
+//   • dropdowns (mood, home note, length) open a big option list you pick from the same way
+// Everything the web app can do stays available because it is the web app itself.
+import { OneEuro } from './filter.js';
+
+export const DWELL_SECONDS = 0.7;
+const GRAB_SECONDS = 0.35;
+const BASE_W = 1200, BASE_H = 640;   // smallest logical size that keeps the full 3-panel layout
+
+export class AppBridge {
+  constructor(iframe) {
+    this.f = iframe;
+    this.rect = null; this.s = 1;
+    this.fx = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
+    this.fy = new OneEuro({ minCutoff: 1.2, beta: 0.02 });
+    this.mode = null;          // null | 'draw'
+    this.target = null; this.t0 = 0; this.fired = null; this.grab = null;
+    this.cursor = null; this.hover = null; this.progress = 0; this.penDown = false;
+    this._pickerEl = null;
+    this._ready = new Promise(res => {
+      const init = () => { this._patch(); res(); };
+      if (iframe.contentDocument?.readyState === 'complete' && iframe.contentWindow.location.href !== 'about:blank') init();
+      else iframe.addEventListener('load', init, { once: true });
+    });
+  }
+  get win() { return this.f.contentWindow; }
+  get doc() { return this.f.contentDocument; }
+
+  // Synthetic pointer events have no real pointer to capture; make that call harmless.
+  _patch() {
+    // let the camera show through the page background between the panels
+    const st = this.doc.createElement('style');
+    st.textContent = 'html,body{background:transparent!important}';
+    this.doc.head.appendChild(st);
+    const P = this.win.Element.prototype;
+    for (const k of ['setPointerCapture', 'releasePointerCapture']) {
+      const orig = P[k];
+      P[k] = function (...a) { try { return orig.apply(this, a); } catch { /* synthetic pointer */ } };
+    }
+  }
+
+  /** place + scale the app into the locked rectangle (stage px). */
+  layout(rect) {
+    this.rect = rect;
+    this.s = Math.min(rect.w / BASE_W, rect.h / BASE_H);
+    const st = this.f.style;
+    st.left = rect.x + 'px'; st.top = rect.y + 'px';
+    st.width = rect.w / this.s + 'px'; st.height = rect.h / this.s + 'px';
+    st.transformOrigin = '0 0'; st.transform = `scale(${this.s})`;
+    st.visibility = 'visible';
+  }
+  hide() { this.f.style.visibility = 'hidden'; this.release(); this.rect = null; }
+
+  release() {
+    if (this.mode === 'draw') this._ptr('pointerup', this._last, 0);
+    this.mode = null; this.target = this.fired = this.grab = null; this.progress = 0;
+    this.cursor = this.hover = null; this.penDown = false;
+    this.fx.reset(); this.fy.reset();
+  }
+
+  _ptr(type, p, buttons, el) {
+    if (!p) return;
+    const t = el || this._boardEl || this.doc.getElementById('board');
+    t.dispatchEvent(new this.win.PointerEvent(type, {
+      bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 7, pointerType: 'mouse',
+      isPrimary: true, button: 0, buttons,
+    }));
+  }
+
+  _interactive(el) {
+    for (let n = el, i = 0; n && n.nodeType === 1 && i < 7; n = n.parentElement, i++) {
+      if (n === this.doc.body || n === this.doc.documentElement) return null;
+      if (n.id === 'board') return null;
+      if (/^(BUTTON|SELECT|INPUT|LABEL|SUMMARY|A)$/.test(n.tagName)) return n.disabled ? null : n;
+      const role = n.getAttribute?.('role');
+      if (role === 'button' || role === 'menuitem' || role === 'tab') return n;
+      if (this.win.getComputedStyle(n).cursor === 'pointer') return n;
+    }
+    return null;
+  }
+
+  /** t seconds; tip = {x,y} fingertip in stage px or null; pointing = index-only pose. */
+  update(t, tip, pointing) {
+    const r = this.rect;
+    if (!r || !this.doc || !this.doc.getElementById('board')) return;
+    this._boardEl = this.doc.getElementById('board');
+    const inside = tip && tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h;
+    if (!inside) { if (this.mode || this.cursor) this.release(); return; }
+
+    const x = this.fx.filter(tip.x, t), y = this.fy.filter(tip.y, t);
+    this.cursor = { x, y }; this.penDown = pointing;
+    const p = { x: (x - r.x) / this.s, y: (y - r.y) / this.s };
+    const el = this.doc.elementFromPoint(p.x, p.y);
+    const onBoard = el && el.id === 'board';
+
+    if (this.mode === 'draw') {                                   // keep drawing until the pen lifts
+      if (pointing) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
+      this._ptr('pointerup', p, 0); this.mode = null; return;
+    }
+    if (!pointing) {                                              // hovering only: pitch readout follows
+      this.target = this.fired = this.grab = null; this.progress = 0; this.hover = null;
+      if (onBoard) this._ptr('pointermove', p, 0);
+      return;
+    }
+    if (this.grab) { this._scrub(this.grab, p.x); this.hover = this._box(this.grab); return; }
+    if (onBoard) { this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null; this._ptr('pointerdown', p, 1); return; }
+
+    // UI: dwell to click
+    const target = this._interactive(el);
+    if (target !== this.target) { this.target = target; this.t0 = t; if (target !== this.fired) this.fired = null; }
+    if (!target) { this.hover = null; this.progress = 0; return; }
+    this.hover = this._box(target);
+    if (this.fired === target) { this.progress = 0; return; }
+    const need = target.type === 'range' ? GRAB_SECONDS : DWELL_SECONDS;
+    this.progress = Math.min(1, (t - this.t0) / need);
+    if (this.progress >= 1) { this._activate(target, p); this.fired = target; this.progress = 0; }
+  }
+
+  _box(el) {
+    const b = el.getBoundingClientRect(), r = this.rect, s = this.s;
+    return { x: r.x + b.left * s, y: r.y + b.top * s, w: b.width * s, h: b.height * s };
+  }
+
+  _activate(el, p) {
+    if (el.tagName === 'SELECT') return this._openPicker(el);
+    if (el.type === 'range') { this.grab = el; return this._scrub(el, p.x); }
+    if (el.type === 'text') return el.focus();
+    el.click();
+  }
+
+  _scrub(el, ix) {
+    const b = el.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (ix - b.left) / b.width));
+    const min = +el.min || 0, max = +el.max || 100, step = +el.step || 1;
+    const v = Math.round((min + frac * (max - min)) / step) * step;
+    if (String(v) !== el.value) { el.value = v; el.dispatchEvent(new this.win.Event('input', { bubbles: true })); }
+  }
+
+  // Native <select> popups can't be opened from script, so show our own big option list.
+  _openPicker(sel) {
+    const d = this.doc;
+    this._closePicker();
+    const wrap = d.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
+    const box = d.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:16px;padding:14px;display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:8px;max-width:90%;box-shadow:0 12px 40px rgba(0,0,0,.3)';
+    const mk = (label, on, fn, extra = '') => {
+      const b = d.createElement('button');
+      b.textContent = label;
+      b.style.cssText = `font:500 15px Inter,system-ui,sans-serif;padding:12px 14px;border-radius:10px;border:1px solid #ddd;text-align:left;cursor:pointer;background:${on ? '#111' : '#fff'};color:${on ? '#fff' : '#111'};${extra}`;
+      b.addEventListener('click', fn); box.appendChild(b);
+    };
+    for (const o of sel.options) mk(o.textContent, o.value === sel.value, () => {
+      sel.value = o.value; sel.dispatchEvent(new this.win.Event('change', { bubbles: true })); this._closePicker();
+    });
+    mk('Cancel', false, () => this._closePicker(), 'grid-column:1/-1;text-align:center;color:#666');
+    wrap.appendChild(box); d.body.appendChild(wrap); this._pickerEl = wrap;
+  }
+  _closePicker() { this._pickerEl?.remove(); this._pickerEl = null; }
+}
