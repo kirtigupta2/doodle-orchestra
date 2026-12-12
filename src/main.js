@@ -138,11 +138,13 @@ function drawBoard(progress) {
     ctx.lineWidth = lw; ctx.strokeStyle = 'rgb(199,199,199)';
     for (const major of [false, true]) {
       ctx.globalAlpha = major ? 1 : 0.5; ctx.beginPath();
-      for (let i = 0; i <= nx; i++) if ((i % MAJOR_X === 0) === major) { const lx = snap(x + i * cx); ctx.moveTo(lx, y); ctx.lineTo(lx, y + h); }
-      for (let j = 0; j <= ny; j++) if ((j % MAJOR_Y === 0) === major) { const ly = snap(y + j * cy); ctx.moveTo(x, ly); ctx.lineTo(x + w, ly); }
+      for (let i = 1; i < nx; i++) if ((i % MAJOR_X === 0) === major) { const lx = snap(x + i * cx); ctx.moveTo(lx, y); ctx.lineTo(lx, y + h); }
+      for (let j = 1; j < ny; j++) if ((j % MAJOR_Y === 0) === major) { const ly = snap(y + j * cy); ctx.moveTo(x, ly); ctx.lineTo(x + w, ly); }
       ctx.stroke();
     }
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    // the sheet's own edge: one clean rounded border instead of grid lines running into the corners
+    ctx.globalAlpha = 1; ctx.lineWidth = lw; roundRect(x + lw / 2, y + lw / 2, w - lw, h - lw, R - lw / 2); ctx.stroke();
+    ctx.lineWidth = 1;
   }
   // bar lines on top of the paper so time stays readable
   const bars = state.settings.bars;
