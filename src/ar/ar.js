@@ -96,7 +96,7 @@ const ICONS = {
   hands: '<path d="M8 10v22h14"/><path d="M40 10v22H26"/><circle cx="15" cy="38" r="2"/><circle cx="33" cy="38" r="2"/>',
   frame: '<path d="M6 8v18h12"/><path d="M42 40V22H30"/><path d="M14 14h20v20H14z" stroke-dasharray="3 4"/>',
   point: '<path d="M22 6a3 3 0 0 1 6 0v18"/><path d="M28 22h4a3 3 0 0 1 3 3v3a3 3 0 0 1 6 0v6a10 10 0 0 1-10 10h-6a10 10 0 0 1-9-6l-4-9a3 3 0 0 1 5-3l3 4"/>',
-  pinch: '<circle cx="19" cy="24" r="6"/><circle cx="31" cy="24" r="6"/><path d="M10 12l4 4M38 12l-4 4M24 8v5"/>',
+  pinch: '<path d="M4 11h11M10 6l5 5-5 5"/><path d="M44 11H33M38 6l-5 5 5 5"/><path d="M24 4v3M24 15v3" /><path d="M24 22v4" stroke-dasharray="1 4"/><rect x="3" y="29" width="42" height="14" rx="6"/><circle cx="12" cy="36" r="2.2" fill="#1E1E1C" stroke="none"/><circle cx="36" cy="36" r="2.2" fill="#1E1E1C" stroke="none"/><rect x="18.5" y="32" width="11" height="8" rx="3" fill="#1E1E1C"/>',
   done: '<circle cx="24" cy="24" r="16"/><path d="M16 25l6 6 11-13"/>',
 };
 const icon = k => `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">${ICONS[k]}</svg>`;
