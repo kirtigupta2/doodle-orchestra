@@ -11,6 +11,8 @@ export const DWELL_SECONDS = 0.7;
 const GRAB_SECONDS = 0.35;
 const MIN_W = 1100, MIN_H = 600;   // smallest logical screen that keeps the full 3-panel layout
 const EDGE = 44, SCROLL_PX = 7;
+const MAX_JUMP_PX_S = 3500;       // a fingertip faster than this (stage px/s) is a tracking glitch, not a hand
+const MAX_JUMP_FRAC = 0.12;       // ...or one frame further than this fraction of the screen width
 const STICKY = 10;                // logical px of slack around the current target before it is dropped
 const HOLD_SPEED = 260;           // fingertip must be this still (stage px/s) for a hold-to-click to count
 const GRAB_RELEASE = 70;          // a grabbed slider lets go when the fingertip drifts this far off it
@@ -112,7 +114,7 @@ export class AppBridge {
     this.mode = null; this.target = this.fired = this.grab = null; this.progress = 0; this._lt = this._lx = null;
     this.cursor = this.hover = null; this.penDown = false;
     this.fx.reset(); this.fy.reset(); this.hx.reset(); this.hy.reset();
-    this._tel = null; this._spd = 0;
+    this._tel = null; this._spd = 0; this._rt = null; this.needRelease = false;
   }
 
   _ptr(type, p, buttons, el) {
@@ -174,11 +176,20 @@ export class AppBridge {
     let el = this.doc.elementFromPoint(p.x, p.y);
     const onBoard = !!el && el.id === 'board' && onSheet;
 
-    if (this.mode === 'draw') {                                   // keep drawing until the pose is released
-      if (drawPose) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
-      this._ptr('pointerup', p, 0); this.mode = null; return;
+    // Pen-down housekeeping. Leaving the sheet, or a tracking glitch (a sudden huge jump), lifts the pen
+    // and it stays up until the draw pose is released, so no stray streaks are drawn.
+    const jumped = this._rt != null && this.mode === 'draw' &&
+      (Math.hypot(tip.x - this._rx, tip.y - this._ry) / Math.max(1e-3, t - this._rt) > MAX_JUMP_PX_S ||
+       Math.hypot(tip.x - this._rx, tip.y - this._ry) > MAX_JUMP_FRAC * st.w);
+    this._rt = t; this._rx = tip.x; this._ry = tip.y;
+    if (!drawPose) this.needRelease = false;
+    if (this.mode === 'draw') {
+      if (drawPose && onSheet && !jumped) { this._last = p; this._ptr('pointermove', p, 1); this.hover = null; this.progress = 0; return; }
+      this._ptr('pointerup', this._last || p, 0); this.mode = null;
+      if (drawPose) { this.needRelease = true; this.fx.reset(); this.fy.reset(); }
+      return;
     }
-    if (drawPose && onBoard && !this.grab) {                      // deliberate pose over the sheet: pen down
+    if (drawPose && onBoard && !this.grab && !this.needRelease) { // deliberate pose over the sheet: pen down
       this._last = p; this.mode = 'draw'; this.target = this.fired = null; this.progress = 0; this.hover = null;
       this._ptr('pointerdown', p, 1); return;
     }

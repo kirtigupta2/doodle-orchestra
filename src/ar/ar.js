@@ -89,7 +89,7 @@ let ptState = false, ptDiffSince = null, lastSeen = -1;
 function debounce(raw, t) {
   if (raw === ptState) { ptDiffSince = null; return ptState; }
   if (ptDiffSince === null) ptDiffSince = t;
-  if (t - ptDiffSince >= (raw ? 0.25 : 0.14)) { ptState = raw; ptDiffSince = null; }
+  if (t - ptDiffSince >= (raw ? 0.2 : 0.2)) { ptState = raw; ptDiffSince = null; }
   return ptState;
 }
 
