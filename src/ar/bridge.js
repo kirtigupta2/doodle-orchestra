@@ -280,11 +280,11 @@ export class AppBridge {
     const wrap = d.createElement('div');
     wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
     const box = d.createElement('div');
-    box.style.cssText = 'background:#fff;border-radius:8px;padding:14px;display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:8px;max-width:90%;box-shadow:0 12px 40px rgba(0,0,0,.3)';
+    box.style.cssText = 'background:#fff;border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:8px;max-width:90%;box-shadow:0 12px 40px rgba(0,0,0,.3)';
     const mk = (label, on, fn, extra = '') => {
       const b = d.createElement('button');
       b.textContent = label;
-      b.style.cssText = `font:500 15px Inter,system-ui,sans-serif;padding:12px 14px;border-radius:8px;border:1px solid #ddd;text-align:left;cursor:pointer;background:${on ? '#111' : '#fff'};color:${on ? '#fff' : '#111'};${extra}`;
+      b.style.cssText = `font:500 15px Inter,system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:1px solid #ddd;text-align:left;cursor:pointer;background:${on ? '#111' : '#fff'};color:${on ? '#fff' : '#111'};${extra}`;
       b.addEventListener('click', fn); box.appendChild(b);
     };
     for (const o of sel.options) mk(o.textContent, o.value === sel.value, () => {

@@ -118,7 +118,7 @@ function drawBackground() {
 function drawBoard(progress) {
   const { x, y, w, h } = board;
   const total = state.settings.bars * STEPS_PER_BAR;
-  const R = 8;
+  const R = 12;
   const sheetA = AR ? (window.__sheetAlpha ?? 0.12) : 1;   // AR: let the camera show through the sheet
   ctx.save(); ctx.globalAlpha = sheetA; roundRect(x, y, w, h, R); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
   ctx.save(); roundRect(x, y, w, h, R); ctx.clip();
