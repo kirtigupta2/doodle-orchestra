@@ -6,6 +6,7 @@ import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import { FrameLocker, LOCK_SECONDS, isL, isDrawPose, isStylusHand, fingerBend } from './gesture.js';
 import { AppBridge } from './bridge.js';
+import { PinchDetector } from './pinch.js';
 
 const $ = s => document.querySelector(s);
 const video = $('#cam'), cv = $('#fx'), ctx = cv.getContext('2d');
@@ -15,7 +16,6 @@ const stage = $('#stage'), statusEl = $('#status'), resetBtn = $('#reset'), dbg 
 const PINK = '#ff3ea5';
 // Finger colours (used for nothing else in the UI): the index finger is cyan, the other fingers yellow.
 const INDEX_COLOR = '#00e5ff', REST_COLOR = '#ffd400';
-const PINCH_ON = 0.38, PINCH_OFF = 0.55;   // thumb-to-index distance / palm length
 const MAP_SECONDS = 1.0;           // show both hands this long so the fingers can be mapped
 let mapped = false, mapSince = null, mapLast = -10, mapProg = 0, mapFlash = -10;
 
@@ -67,7 +67,7 @@ async function start() {
 }
 
 let styInfo = 'no hand';
-let pinchRatio = 1, pinchOn = false, closingOn = false, pinchFrames = 0;
+let pinchRatio = 1; const pinch = new PinchDetector();
 let lastVideoTime = -1, frames = 0, fpsT = performance.now(), fps = 0;
 function loop(lm) {
   const now = performance.now();
@@ -82,7 +82,7 @@ function loop(lm) {
   }
   if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
   draw(now / 1000);
-  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · pinch ${pinchRatio.toFixed(2)}${pinchOn ? ' ON' : ''} · ${bridge.pend ? 'tap 1/2' : ''}`;
+  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · pinch ${pinchRatio.toFixed(2)} (rest ${pinch.env.toFixed(2)}, tap < ${pinch.dipTh.toFixed(2)})${pinch.inDip ? ' DIP' : ''} · ${bridge.pend ? 'tap 1/2' : ''}`;
   requestAnimationFrame(() => loop(lm));
 }
 
@@ -109,7 +109,7 @@ function pointer(t, preLock) {
   styInfo = best >= 0 ? 'on' : handsPx.length ? 'ignored (index bend ' + Math.round(fingerBend(handsWorld[0], 5)) + ')' : 'no hand';
   if (best < 0) {                                   // no hand in view
     if (t - lastSeen < 0.15) return;                // short dropout: keep going
-    ptState = false; ptDiffSince = null; wasPointing = false; pinchOn = closingOn = false; pinchFrames = 0;
+    ptState = false; ptDiffSince = null; wasPointing = false; pinch.reset();
     bridge.update(t, null, false); return;
   }
   lastSeen = t;
@@ -120,12 +120,9 @@ function pointer(t, preLock) {
   // not a pinch: the index finger must not be fully bent (guaranteed by isStylusHand above).
   const h = handsPx[best];
   pinchRatio = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) / Math.max(1e-6, Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y));
-  let tap = false;
-  pinchFrames = pinchRatio < PINCH_ON ? pinchFrames + 1 : 0;
-  if (!pinchOn && pinchFrames >= 2) { pinchOn = true; tap = true; } else if (pinchOn && pinchRatio > PINCH_OFF) pinchOn = false;
-  if (!closingOn && pinchRatio < 0.7) closingOn = true; else if (closingOn && pinchRatio > 0.9) closingOn = false;
-  bridge.update(t, h[8], ptState, closingOn);       // cursor = the index fingertip (frozen briefly around a pinch)
-  if (tap) bridge.tap(t);
+  const tap = pinch.push(t, pinchRatio);
+  bridge.update(t, h[8], ptState);       // cursor = the index fingertip (frozen briefly around a pinch)
+  if (tap) bridge.tap(t, pinch.tapSince);
 }
 
 // Step 1: "Show both hands". Both hands are drawn with every finger coloured (index vs the rest) so

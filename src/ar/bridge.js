@@ -130,6 +130,11 @@ export class AppBridge {
   }
 
   _interactive(el) {
+    // A real control wins over its children. Without this, the inherited `cursor: pointer` made a
+    // button's inner parts (marker body, label) count as separate targets, so the outline flipped
+    // between sizes and the target key changed mid double-pinch.
+    const ctl = el && el.closest && el.closest('button, select, input, label, summary, a, [role="button"], [role="menuitem"], [role="tab"]');
+    if (ctl && ctl !== this.doc.body && !ctl.disabled) return ctl;
     for (let n = el, i = 0; n && n.nodeType === 1 && i < 7; n = n.parentElement, i++) {
       if (n === this.doc.body || n === this.doc.documentElement) return null;
       if (n.id === 'board') return null;
@@ -157,7 +162,7 @@ export class AppBridge {
   /** t seconds; tip = {x,y} fingertip in stage px or null; drawPose = deliberate pen-down pose.
    *  The fingertip is a stylus whenever it is in view: it hovers and clicks (by holding still)
    *  in any pose, on every panel, also while music plays. It only draws with drawPose. */
-  update(t, tip, drawPose, closing = false) {
+  update(t, tip, drawPose) {
     const r = this.rect, st = this.stage;   // r is null until the frame is locked (panels still work)
     if (!st || !this.doc || !this.doc.getElementById('board')) return;
     this._boardEl = this.doc.getElementById('board');
@@ -167,15 +172,10 @@ export class AppBridge {
     const dx = this.fx.filter(tip.x, t), dy = this.fy.filter(tip.y, t);      // drawing smoother
     const sx = this.hx.filter(tip.x, t), sy = this.hy.filter(tip.y, t);      // steady stylus smoother
     const drawing = drawPose || this.mode === 'draw';
-    // While a pinch is about to happen the fingertip moves (it is one of the two pinching fingers), so
-    // the aim is frozen at where the fingertip was ~0.25 s earlier, until the double pinch is done.
+    // A tap moves the fingertip (it is one of the two tapping fingers), so on a tap the aim is frozen at
+    // where the fingertip was ~0.2 s earlier (see tap()) until the double tap is over.
     this._hist.push({ t, x: sx, y: sy });
-    while (this._hist.length && t - this._hist[0].t > 0.6) this._hist.shift();
-    if (closing && !this._wasClosing && !this.anchor && this.mode !== 'draw') {
-      const old = this._hist.find(h => h.t >= t - 0.25) || this._hist[0];
-      this.anchor = { x: old.x, y: old.y }; this.anchorUntil = t + 0.7;
-    }
-    this._wasClosing = closing;
+    while (this._hist.length && t - this._hist[0].t > 1.0) this._hist.shift();
     if (this.anchor && (t > this.anchorUntil || this.mode === 'draw')) this.anchor = null;
     let x = drawing ? dx : sx, y = drawing ? dy : sy;
     if (this.anchor) { x = this.anchor.x; y = this.anchor.y; }
@@ -219,8 +219,18 @@ export class AppBridge {
       this.target = this.fired = null; this.progress = 0; this.hover = null;
       this._ptr('pointermove', p, 0); return;
     }
-    // Sticky target: tremble near a button's edge must not switch target or restart the hold.
-    // Gestures drive only the bottom toolbar. The name card, Layers and Settings are mouse-only in AR.
+    const target = this._aim(el, p, onSheet);
+    this._cur = target;
+    this.hover = target ? this._box(target) : null;
+    this.progress = this.pend ? 0.5 : 0;                         // half ring after the first tap
+    this._p = p;
+  }
+
+  /** Which toolbar button is at p (stage-scaled doc px)? Sticky: tremble near an edge does not switch
+   *  target, and a target change drops a half-finished double tap. Gestures drive only the bottom
+   *  toolbar; the name card, Layers and Settings are mouse-only in AR. */
+  _aim(el, p, onSheet) {
+    if (!onSheet) el = this._dockMagnet(el, p);
     let target = this._interactive(el);
     if (target && !target.closest('.dock')) target = null;
     const st0 = this._tel;
@@ -231,23 +241,31 @@ export class AppBridge {
     this._tel = target;
     const key = target ? this._key(target) : null;
     if (key !== this.target) { this.target = key; this.pend = null; }
-    this._cur = target;
-    if (this.pend && t - this.pend.t > TAP_WINDOW) this.pend = null;
-    this.hover = target ? this._box(target) : null;
-    this.progress = this.pend ? 0.5 : 0;                         // half ring after the first pinch
-    this._p = p;
+    return target;
   }
 
   /** A pinch (thumb tip touches index tip) just happened. Two within TAP_WINDOW on the same toolbar button click it. */
-  tap(t) {
-    if (this.mode === 'draw' || !this._cur || !this._cur.isConnected || !this.target) return;
-    if (this.anchor) this.anchorUntil = Math.max(this.anchorUntil, t + TAP_WINDOW + 0.15);
+  tap(t, since = t) {                                            // since = when the pinch started closing
+    if (this.mode === 'draw') return;
+    if (!this.anchor) {                                          // freeze the aim where the finger was just before the pinch began
+      const old = this._hist.find(h => h.t >= since - 0.15) || this._hist[0];
+      if (old) this.anchor = { x: old.x, y: old.y };
+    }
+    this.anchorUntil = t + TAP_WINDOW + 0.15;
+    if (this.anchor) {                                           // re-aim at the frozen spot
+      const p = { x: this.anchor.x / this.s, y: this.anchor.y / this.s };
+      const r = this.rect, onSheet = !!r && this.anchor.x >= r.x && this.anchor.x <= r.x + r.w && this.anchor.y >= r.y && this.anchor.y <= r.y + r.h;
+      this._cur = this._aim(this.doc.elementFromPoint(p.x, p.y), p, onSheet); this._p = p;
+      this.cursor = { x: this.anchor.x, y: this.anchor.y };
+      this.hover = this._cur ? this._box(this._cur) : null;
+    }
+    if (!this._cur || !this._cur.isConnected || !this.target) return;
     if (this.pend && this.pend.key === this.target && t - this.pend.t <= TAP_WINDOW) {
       this._activate(this._cur, this._p || { x: 0, y: 0 });
       this.pend = null; this.progress = 0; this.flashT = t;
-      if (this.anchor) this.anchorUntil = t + 0.3;
+      this.anchorUntil = t + 0.3;
     } else {
-      this.pend = { key: this.target, t };
+      this.pend = { key: this.target, t }; this.progress = 0.5;
     }
   }
 
