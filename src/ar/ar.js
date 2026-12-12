@@ -228,7 +228,7 @@ addEventListener('keydown', e => {
 });
 
 // Sound: browsers only start audio after a real click or key press. Coming from the web app's
-// "Start AR" link usually counts; if not, a small hint asks for one click or key press.
+// "Allow camera" click counts; if not, a small hint asks for one click or key press.
 const soundHint = $('#soundHint');
 function soundOn() { return !!appFrame.contentWindow?.__audio?.started; }
 function tryUnlock() { try { appFrame.contentWindow?.__audio?.unlock().then(() => { if (soundOn()) soundHint.hidden = true; }).catch(() => {}); } catch {} }
@@ -239,5 +239,4 @@ function armSound() {
 }
 function begin() { gate.style.display = 'none'; start(); armSound(); }
 goBtn.addEventListener('click', begin);
-if (new URLSearchParams(location.search).has('go')) begin();   // arrived from the web app: no extra screen
 window.__ar = { locker, bridge, feed(px, world, t) { handsPx = px; handsWorld = world; step(t); }, get mapped() { return mapped; } };

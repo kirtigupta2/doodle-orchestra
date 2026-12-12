@@ -18,7 +18,16 @@
   </div>
   <a id="exit" href="/" title="Leave AR and go back to the normal web app">Back to normal mode</a>
   <div id="soundHint" hidden>Click or press any key once to turn on sound</div>
-  <div id="gate"><button id="go">Start AR</button><p>Turns on your camera and the sound.</p></div>
+  <div id="gate">
+    <div class="ask" role="dialog" aria-labelledby="askTitle">
+      <h1 id="askTitle">Allow camera access?</h1>
+      <p>Doodle Orchestra AR uses your camera to see your hands and turns on the sound. Nothing is recorded or uploaded.</p>
+      <div class="ask-actions">
+        <button id="go">Allow camera</button>
+        <a id="deny" href="/">Back to normal mode</a>
+      </div>
+    </div>
+  </div>
   <div id="debug"></div>
   <script type="module" src="/src/ar/ar.js"></script>
 </body>
