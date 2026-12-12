@@ -699,3 +699,4 @@ audio.init(p => { $('#status').textContent = p < 1 ? `Loading sounds ${Math.roun
 });
 // expose for testing
 window.__doodle = { state, ui, audio };
+if (AR) window.__audio = audio;   // lets the AR page turn the sound on from a real click or key press

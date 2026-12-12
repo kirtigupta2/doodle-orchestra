@@ -12,3 +12,5 @@ html, body { margin: 0; height: 100%; background: #0b0d0e; color: #fff; font-fam
 #gate { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0d0e; }
 #gate button { background: #ff3ea5; color: #fff; border: 0; border-radius: 999px; padding: 16px 34px; font: 500 20px Inter, sans-serif; cursor: pointer; }
 #gate p { margin: 0; opacity: .6; font-size: 14px; }
+#soundHint { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9; padding: 8px 14px; border-radius: 12px; background: rgba(30,30,28,.92); color: #fff; font: 500 13px Inter, system-ui, sans-serif; pointer-events: none; }
+#soundHint[hidden] { display: none; }

@@ -189,5 +189,17 @@ addEventListener('keydown', e => {
   if (e.key === '[' || e.key === ']') { opacity = Math.min(0.8, Math.max(0.05, opacity + (e.key === ']' ? 0.05 : -0.05))); bridge.setSheetAlpha(opacity); }
 });
 
-goBtn.addEventListener('click', () => { gate.style.display = 'none'; start(); });
+// Sound: browsers only start audio after a real click or key press. Coming from the web app's
+// "Start AR" link usually counts; if not, a small hint asks for one click or key press.
+const soundHint = $('#soundHint');
+function soundOn() { return !!appFrame.contentWindow?.__audio?.started; }
+function tryUnlock() { try { appFrame.contentWindow?.__audio?.unlock().then(() => { if (soundOn()) soundHint.hidden = true; }).catch(() => {}); } catch {} }
+function armSound() {
+  const onGesture = e => { if (e.isTrusted) tryUnlock(); };
+  for (const t of ['pointerdown', 'keydown']) { addEventListener(t, onGesture, true); try { appFrame.contentDocument.addEventListener(t, onGesture, true); } catch {} }
+  setTimeout(() => { tryUnlock(); setTimeout(() => { if (!soundOn()) soundHint.hidden = false; }, 900); }, 1800);
+}
+function begin() { gate.style.display = 'none'; start(); armSound(); }
+goBtn.addEventListener('click', begin);
+if (new URLSearchParams(location.search).has('go')) begin();   // arrived from the web app: no extra screen
 window.__ar = { locker, bridge };
