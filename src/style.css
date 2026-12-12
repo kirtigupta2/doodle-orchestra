@@ -34,7 +34,7 @@ button { cursor: pointer; }
   position: absolute; inset: 0; padding: var(--pad);
   display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
   grid-template-rows: auto minmax(0, 1fr);
-  column-gap: var(--gap); row-gap: clamp(16px, 3vw, 44px);
+  column-gap: var(--gap); row-gap: 28px;
   pointer-events: none;
 }
 .shell > * { pointer-events: auto; }
