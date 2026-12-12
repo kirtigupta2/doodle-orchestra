@@ -10,7 +10,8 @@ import { OneEuro } from './filter.js';
 export const DWELL_SECONDS = 0.7;
 const GRAB_SECONDS = 0.35;
 const MIN_W = 1100, MIN_H = 600;   // smallest logical screen that keeps the full 3-panel layout
-const EDGE = 44, SCROLL_PX = 7;    // pointing near the top/bottom of a long panel scrolls it
+const EDGE = 44, SCROLL_PX = 7;
+const DOCK_REACH = 150;           // fingertip this far above the tool dock (outside the sheet) still aims at it    // pointing near the top/bottom of a long panel scrolls it
 
 export class AppBridge {
   constructor(iframe) {
@@ -140,7 +141,8 @@ export class AppBridge {
     this.cursor = { x, y }; this.penDown = pointing;
     const p = { x: x / this.s, y: y / this.s };
     const onSheet = !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-    const el = this.doc.elementFromPoint(p.x, p.y);
+    let el = this.doc.elementFromPoint(p.x, p.y);
+    if (!onSheet && pointing && this.mode !== 'draw') el = this._dockMagnet(el, p);
     const onBoard = !!el && el.id === 'board' && onSheet;
 
     if (this.mode === 'draw') {                                   // keep drawing until the pen lifts
@@ -166,6 +168,19 @@ export class AppBridge {
     const need = target.type === 'range' ? GRAB_SECONDS : DWELL_SECONDS;
     this.progress = Math.min(1, (t - this.t0) / need);
     if (this.progress >= 1) { this._activate(target, p); this.fired = target; this.progress = 0; }
+  }
+
+  // The tool dock sits low, where fingertips are hard to reach. A pointing fingertip in the strip
+  // above it (not over the sheet or a panel) aims at the dock button straight below it.
+  // The cursor itself is never moved: it stays exactly on the fingertip.
+  _dockMagnet(el, p) {
+    const dock = this.doc.querySelector('.dock');
+    if (!dock) return el;
+    const d = dock.getBoundingClientRect();
+    if (p.x < d.left - 16 || p.x > d.right + 16 || p.y < d.top - DOCK_REACH || p.y > d.bottom + 40) return el;
+    if (el && el.closest('.panel, .settings, .head, .onboard')) return el;     // never steal from a panel
+    const hit = this.doc.elementFromPoint(Math.max(d.left + 2, Math.min(d.right - 2, p.x)), d.top + d.height / 2);
+    return hit && hit.closest('.dock') ? hit : el;
   }
 
   // Long panels (Layers/Maestro, Settings) scroll when you point at their top or bottom edge.
