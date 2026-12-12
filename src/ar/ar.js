@@ -93,7 +93,8 @@ function filterHands(res, t) {
 
 // ---- Gesture coach: step-by-step tips that follow what you have done so far, plus a help sheet (H / ?) ----
 const ICONS = {
-  hands: '<path d="M8 10v22h14"/><path d="M40 10v22H26"/><circle cx="15" cy="38" r="2"/><circle cx="33" cy="38" r="2"/>',
+  camera: '<rect x="4" y="14" width="40" height="26" rx="6"/><circle cx="24" cy="27" r="7"/><path d="M17 14l3-6h8l3 6"/>',
+  move: '<circle cx="24" cy="24" r="4.2" fill="#1E1E1C"/><path d="M24 16V5M19 10l5-5 5 5M24 32v11M19 38l5 5 5-5M16 24H5M10 19l-5 5 5 5M32 24h11M38 19l5 5-5 5"/>',
   frame: '<path d="M6 8v18h12"/><path d="M42 40V22H30"/><path d="M14 14h20v20H14z" stroke-dasharray="3 4"/>',
   point: '<path d="M22 6a3 3 0 0 1 6 0v18"/><path d="M28 22h4a3 3 0 0 1 3 3v3a3 3 0 0 1 6 0v6a10 10 0 0 1-10 10h-6a10 10 0 0 1-9-6l-4-9a3 3 0 0 1 5-3l3 4"/>',
   pinch: '<path d="M4 11h11M10 6l5 5-5 5"/><path d="M44 11H33M38 6l-5 5 5 5"/><path d="M24 4v3M24 15v3" /><path d="M24 22v4" stroke-dasharray="1 4"/><rect x="3" y="29" width="42" height="14" rx="6"/><circle cx="12" cy="36" r="2.2" fill="#1E1E1C" stroke="none"/><circle cx="36" cy="36" r="2.2" fill="#1E1E1C" stroke="none"/><rect x="18.5" y="32" width="11" height="8" rx="3" fill="#1E1E1C"/>',
@@ -101,7 +102,7 @@ const ICONS = {
 };
 const icon = k => `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">${ICONS[k]}</svg>`;
 const TIPS = [
-  { icon: 'hands', title: 'Step 1 · Show both hands', body: 'Hold both hands up so the camera can see them. Cyan is your index finger, yellow is the other fingers.' },
+  { icon: 'camera', title: 'Step 1 · Show both hands', body: 'Hold both hands up so the camera can see them. Cyan is your index finger, yellow is the other fingers.' },
   { icon: 'frame', title: 'Step 2 · Make a frame', body: 'Make an L with each hand, like a camera frame, and hold still for 3 seconds. The sheet locks inside it.' },
   { icon: 'point', title: 'Step 3 · Draw', body: 'Point with only your index finger, other fingers curled, and move over the sheet. Open your hand to lift the pen.' },
   { icon: 'pinch', title: 'Step 4 · Pick tools', body: 'Hold your hand over a toolbar icon, then tap thumb and index finger together twice, quickly.' },
@@ -110,7 +111,7 @@ const TIPS = [
 const HELP = [
   ['frame', 'Lock the sheet', 'An L with each hand, like a camera frame. Hold still for 3 seconds.'],
   ['point', 'Draw', 'Index finger out, other fingers curled, over the sheet. Open your hand or leave the sheet to lift the pen.'],
-  ['hands', 'Move the dot', 'Any hand shape moves the cyan dot. Hold it over a toolbar icon to aim at it.'],
+  ['move', 'Move the dot', 'Any hand shape moves the cyan dot. Hold it over a toolbar icon to aim at it.'],
   ['pinch', 'Select', 'Tap thumb and index finger together twice within 0.6 seconds to click the icon under the dot.'],
 ];
 const coachEl = $('#coach'), coachTitle = $('#coachTitle'), coachBody = $('#coachBody'), coachIcon = $('#coachIcon');
