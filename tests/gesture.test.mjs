@@ -89,7 +89,7 @@ assert(!isDrawPose(worldHand(172, 170)), 'open hand never draws');
 assert(!isDrawPose(worldHand(130, 120)), 'relaxed hand never draws');
 assert(isDrawPose(worldHand(145, 110), true), 'but a started stroke survives a slightly looser pose');
 assert(!isStylusHand(worldHand(90, 85)), 'resting fist is not a stylus');
-assert(!isStylusHand(worldHand(105, 100)), 'curled hand is not a stylus');
+assert(!isStylusHand(worldHand(95, 90)), 'curled hand is not a stylus');
 assert(isStylusHand(worldHand(172, 170)), 'open hand is a stylus');
 assert(isStylusHand(worldHand(140, 110)), 'loose point is a stylus');
 console.log('draw pose tests passed');

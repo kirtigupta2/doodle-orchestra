@@ -4,7 +4,7 @@ import './ar.css';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { FrameLocker, LOCK_SECONDS, isL, isDrawPose, isStylusHand } from './gesture.js';
+import { FrameLocker, LOCK_SECONDS, isL, isDrawPose, isStylusHand, fingerBend } from './gesture.js';
 import { AppBridge } from './bridge.js';
 
 const $ = s => document.querySelector(s);
@@ -61,6 +61,7 @@ async function start() {
   loop(landmarker);
 }
 
+let styInfo = 'no hand';
 let lastVideoTime = -1, frames = 0, fpsT = performance.now(), fps = 0;
 function loop(lm) {
   const now = performance.now();
@@ -75,7 +76,7 @@ function loop(lm) {
   }
   if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
   draw(now / 1000);
-  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state}`;
+  dbg.textContent = `fps ${fps} · hands ${handsPx.length} · L ${handsPx.filter(isL).length} · ${locker.state} · stylus ${styInfo} · hold ${Math.round((bridge.progress || 0) * 100)}% · speed ${Math.round(bridge._spd || 0)}`;
   requestAnimationFrame(() => loop(lm));
 }
 
@@ -99,6 +100,7 @@ function pointer(t, preLock) {
   let best = -1;
   handsPx.forEach((h, i) => { if (best < 0 && isStylusHand(handsWorld[i])) best = i; });
   handsPx.forEach((h, i) => { if (isDrawPose(handsWorld[i], ptState)) best = i; });
+  styInfo = best >= 0 ? 'on' : handsPx.length ? 'ignored (index bend ' + Math.round(fingerBend(handsWorld[0], 5)) + ')' : 'no hand';
   if (best < 0) {                                   // no hand in view
     if (t - lastSeen < 0.15) return;                // short dropout: keep going
     ptState = false; ptDiffSince = null; wasPointing = false;
