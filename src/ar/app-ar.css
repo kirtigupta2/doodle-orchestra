@@ -18,17 +18,16 @@ html.ar .dock {
 }
 
 /* name card: top-left, as in the web layout */
-html.ar .head { position: fixed; display: block; left: var(--pad); top: var(--pad); width: min(300px, 40%); z-index: 6; }
+html.ar .head { position: fixed; display: block; left: var(--pad); top: var(--pad); width: var(--side); z-index: 6; }
 html.ar .head-actions { display: none; }
-html.ar .brand-card { width: 100%; height: 68px; padding: 0 10px 0 16px; background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
-html.ar .wordmark { font-size: 26px; }
-html.ar .drop { width: 30px; height: 30px; }
-html.ar .title { font-size: 14px; margin-top: 2px; }
+/* same size, spacing and fonts as the web app's name card; only the fill is see-through */
+html.ar .brand-card { background: rgba(217,217,217,.96); backdrop-filter: blur(8px); }
 
 /* Layers + Maestro on the left edge, Settings on the right edge, both below the name card */
 html.ar .panel, html.ar .settings {
   position: fixed; display: block; grid-column: auto; grid-row: auto; width: var(--side);
-  top: calc(var(--pad) + 68px + 14px); bottom: var(--ar-bottom); max-height: none; overflow-y: auto; z-index: 5;
+  top: calc(var(--pad) + 91px + 28px);   /* name card (91px) + 28px gap, as in the web app */
+  bottom: var(--ar-bottom); max-height: none; overflow-y: auto; z-index: 5;
   background: rgba(255,255,255,.96); backdrop-filter: blur(8px); box-shadow: var(--shadow);
 }
 html.ar .panel { left: var(--pad); }
@@ -43,6 +42,3 @@ html.ar .panel > *, html.ar .settings > * { zoom: var(--pz, 1); }
 html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }
 html.ar .onboard { display: none !important; }
 html.ar .ar-start { display: none !important; }
-html.ar .brand-row { gap: 6px; }
-html.ar .title { margin-top: 0; }
-html.ar { --side: clamp(220px, 17.4vw, 250px); }   /* AR keeps its own panel width */
