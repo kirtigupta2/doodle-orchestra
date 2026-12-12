@@ -106,10 +106,6 @@ function roundRect(x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-const paper = new Image(); let paperPattern = null;
-paper.onload = () => { paperPattern = ctx.createPattern(paper, 'repeat'); };
-paper.src = `${import.meta.env.BASE_URL}ui/grid-paper.png`;
-
 function drawBackground() {
   if (AR) { ctx.clearRect(0, 0, W, H); return; }
   ctx.fillStyle = '#F1EFF0'; ctx.fillRect(0, 0, W, H);
@@ -128,9 +124,25 @@ function drawBoard(progress) {
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath();
     for (let dy = 12; dy < h; dy += 24) for (let dx = 12; dx < w; dx += 24) { ctx.moveTo(x + dx + 1.8, y + dy); ctx.arc(x + dx, y + dy, 1.8, 0, 7); }
     ctx.fill();
-  } else if (paperPattern) {
-    // the tile's major line sits 10px in; shift it so major lines meet the sheet edge and bar lines
-    ctx.save(); ctx.translate(x - 10, y - 10); ctx.fillStyle = paperPattern; ctx.fillRect(10, 10, w, h); ctx.restore();
+  } else {
+    // Graph paper drawn as lines (not a bitmap tile) so the grid always ends exactly on the sheet's
+    // edges: whole cells only, never a cut-off one, and crisp at any screen scale.
+    // Columns follow the bars (whole cells per bar, so bar lines land exactly on grid lines);
+    // rows come in groups of 5 so both edges end on a heavy line.
+    const CELL = 20, bars = state.settings.bars;
+    const kx = Math.max(1, Math.round(w / bars / CELL)), nx = bars * kx, MAJOR_X = kx;
+    const ny = 5 * Math.max(1, Math.round(h / (CELL * 5))), MAJOR_Y = 5;
+    const cx = w / nx, cy = h / ny;
+    const lw = Math.max(1, Math.round(1.5 * dpr)) / dpr;
+    const snap = v => Math.round(v * dpr) / dpr;
+    ctx.lineWidth = lw; ctx.strokeStyle = 'rgb(199,199,199)';
+    for (const major of [false, true]) {
+      ctx.globalAlpha = major ? 1 : 0.5; ctx.beginPath();
+      for (let i = 0; i <= nx; i++) if ((i % MAJOR_X === 0) === major) { const lx = snap(x + i * cx); ctx.moveTo(lx, y); ctx.lineTo(lx, y + h); }
+      for (let j = 0; j <= ny; j++) if ((j % MAJOR_Y === 0) === major) { const ly = snap(y + j * cy); ctx.moveTo(x, ly); ctx.lineTo(x + w, ly); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineWidth = 1;
   }
   // bar lines on top of the paper so time stays readable
   const bars = state.settings.bars;

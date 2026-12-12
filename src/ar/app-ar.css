@@ -43,3 +43,5 @@ html.ar .panel > *, html.ar .settings > * { zoom: var(--pz, 1); }
 html.ar-pre .onboard, html.ar-pre #stage { visibility: hidden; }
 html.ar .onboard { display: none !important; }
 html.ar .ar-start { display: none !important; }
+html.ar .brand-row { gap: 6px; }
+html.ar .title { margin-top: 0; }
