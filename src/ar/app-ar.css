@@ -2,9 +2,9 @@
    Panels stay pinned where the web app normally puts them (name card top-left, Layers on the
    left edge, Settings on the right edge). The sheet is the user's locked frame in the middle
    (--ar-x/y/w/h, set by bridge.js) and the tool dock sits on the panels' bottom line. The camera is the page. */
-/* Panels and the dock end 100px above the bottom edge: fingertips can't reach the very bottom of
+/* Panels and the dock end the same distance from the bottom as from the sides (--pad): fingertips can't reach the very bottom of
    the camera picture, and the cursor must stay exactly on the fingertip (no remapping). */
-html.ar { --ar-bottom: 100px; }
+html.ar { --ar-bottom: var(--pad); }
 html.ar, html.ar body { background: transparent !important; }
 html.ar .shell { position: fixed; inset: 0; padding: 0; display: block; }
 html.ar .stage-col { position: static; }
