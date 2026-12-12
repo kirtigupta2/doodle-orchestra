@@ -30,6 +30,16 @@ export function isL(lm) {
   return ang > 50 && ang < 130;
 }
 
+/** pointing pose: index out, middle/ring/pinky curled (thumb is free). This is the pen.
+ *  `wasPointing` adds hysteresis so the pen doesn't flicker on and off at the threshold. */
+export function isPointing(lm, wasPointing = false) {
+  const w = lm[0];
+  const d = (i) => dist(w, lm[i]);
+  const indexOut = d(8) > d(6) * (wasPointing ? 1.05 : 1.15);
+  const curled = [[12, 10], [16, 14], [20, 18]].filter(([t, p]) => d(t) < d(p) * (wasPointing ? 1.15 : 1.05)).length;
+  return indexOut && curled >= (wasPointing ? 2 : 3);
+}
+
 /** the inside corner of the L (the web between thumb and index). */
 export function cornerOf(lm) {
   return { x: (lm[2].x + lm[5].x) / 2, y: (lm[2].y + lm[5].y) / 2 };

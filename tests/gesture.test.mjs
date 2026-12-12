@@ -1,4 +1,4 @@
-import { FrameLocker, isL, cornerOf } from '../src/ar/gesture.js';
+import { FrameLocker, isL, isPointing } from '../src/ar/gesture.js';
 import assert from 'node:assert';
 // build an L-hand with web corner at (cx,cy): index goes up, thumb goes sideways
 function hand(cx, cy, side = 1, jitter = 0) {
@@ -50,4 +50,11 @@ assert(lk.progress >= p - 0.02, 'short dropout kept progress ' + lk.progress + '
 lk = new FrameLocker({ w: 1280, h: 720 });
 for (t = 0; t < 5; t += 1 / 30) lk.update(t, [hand(300, 200, 1), hand(330, 230, -1)]);
 assert.notEqual(lk.state, 'locked');
+// pointing = pen: index out, others curled; open hand and fist lift the pen
+const point = () => hand(0, 0);                       // index out, others curled
+const open = () => { const h = hand(0, 0); for (const [t, p] of [[12,10],[16,14],[20,18]]) { h[p] = { x: 0, y: -20 }; h[t] = { x: 0, y: -80 }; } return h; };
+const fistH = () => { const h = fist(); for (const t of [12,16,20]) h[t] = { x: 0, y: 55 }; return h; };
+assert(isPointing(point()), 'index-only is pen down');
+assert(!isPointing(open()), 'open hand lifts pen');
+assert(!isPointing(fistH()), 'fist lifts pen');
 console.log('all gesture tests passed');

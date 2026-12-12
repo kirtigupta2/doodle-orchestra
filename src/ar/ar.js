@@ -4,7 +4,7 @@ import './ar.css';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { FrameLocker, LOCK_SECONDS, isL, cornerOf, handSize } from './gesture.js';
+import { FrameLocker, LOCK_SECONDS, isL, isPointing } from './gesture.js';
 import { OneEuro } from './filter.js';
 
 const $ = s => document.querySelector(s);
@@ -15,8 +15,8 @@ const PINK = '#ff3ea5', GREEN = '#b6ff3b';
 let W = 640, H = 480;
 const locker = new FrameLocker({ w: W, h: H });
 let strokes = [];            // points stored relative to the locked rect (0..1) so they stay put
-let pen = null;              // {pts, fx, fy}
-let pinching = false, cursor = null;
+let pen = null;
+let penDown = false, cursor = null;
 let handsPx = [];
 
 function fit() {
@@ -80,7 +80,8 @@ function step(t) {
     if (locker.state === 'locked') { statusEl.textContent = ''; resetBtn.hidden = false; flashT = t; }
     return;
   }
-  // locked: index fingertip is the pen, thumb+index pinch = pen down
+  // locked: the index fingertip is the pen. Point with just the index finger to draw;
+  // open hand or fist lifts the pen.
   const r = locker.locked;
   cursor = null;
   let hand = null;
@@ -88,14 +89,12 @@ function step(t) {
     const tip = h[8];
     if (tip.x >= r.x && tip.x <= r.x + r.w && tip.y >= r.y && tip.y <= r.y + r.h) { hand = h; break; }
   }
-  if (!hand) { endStroke(); return; }
+  if (!hand) { penDown = false; endStroke(); return; }
   if (!pen) pen = { fx: new OneEuro({ minCutoff: 1.2, beta: 0.02 }), fy: new OneEuro({ minCutoff: 1.2, beta: 0.02 }) };
-  const size = handSize(hand);
-  const pd = Math.hypot(hand[4].x - hand[8].x, hand[4].y - hand[8].y) / size;
-  pinching = pinching ? pd < 0.5 : pd < 0.32;
+  penDown = isPointing(hand, penDown); // point with the index finger = pen down
   const x = pen.fx.filter(hand[8].x, t), y = pen.fy.filter(hand[8].y, t);
   cursor = { x, y };
-  if (pinching) {
+  if (penDown) {
     const p = { x: (x - r.x) / r.w, y: (y - r.y) / r.h };
     if (!pen.cur) { pen.cur = []; strokes.push(pen.cur); }
     pen.cur.push(p);
@@ -167,7 +166,7 @@ function drawLocked(t) {
   ctx.strokeRect(r.x, r.y, r.w, r.h);
   ctx.restore();
   if (cursor) {
-    ctx.fillStyle = pinching ? PINK : '#fff'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, pinching ? 8 : 6, 0, 7); ctx.fill();
+    ctx.fillStyle = penDown ? PINK : '#fff'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, penDown ? 8 : 6, 0, 7); ctx.fill();
   }
 }
 

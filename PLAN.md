@@ -20,7 +20,7 @@ Draw music in the air with your index finger, in front of a laptop webcam. The c
 3. **Auto-lock after 3 s.** The rectangle freezes in screen space and no longer reacts to the hands. A short "locked" flash confirms it.
    - To redo: a "Reset canvas" button, or repeat the frame gesture while holding the reset hotspot.
 4. **Locked canvas.** A semi-transparent dotted sheet (around 25% opacity) over the camera, so the room stays visible through it. Uses the graph-paper look of the web version.
-5. **Draw.** Index fingertip is the pen. Pinch (thumb + index) = pen down, open hand = pen up. Strokes are stored in canvas coordinates, drawn as glowing ribbons in the instrument's colour, and stay in place.
+5. **Draw.** Index fingertip is the pen. Point with the index finger only = pen down; open hand or fist = pen up. Strokes are stored in canvas coordinates, drawn as glowing ribbons in the instrument's colour, and stay in place.
 6. **Tools.** A tool bar on the canvas edge: 5 instruments, draw/select/erase, undo/redo, play, loop length, tempo, mood. Choose by hovering the fingertip for about 0.6 s (ring fills) or by pinching on the icon. Side panels (Layers, Maestro, music settings) can be opened the same way and also stay usable with mouse/keyboard.
 7. **Play.** A pink playhead sweeps left to right. Notes glow as it crosses them, with the same shadow dots showing where each note snapped.
 
